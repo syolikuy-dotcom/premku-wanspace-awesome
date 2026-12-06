@@ -53,3 +53,67 @@ test('shouldRenewKey: 5xx/jaringan mempertahankan kunci (anti tagihan ganda); 4x
   assert.equal(fn(null), false);
   assert.equal(fn(new Error('boom')), false);
 });
+
+const bootstrapPath = path.join(__dirname, '..', 'dist', 'server', 'auth', 'bootstrap-admin.js');
+function loadBootstrap(adminCfg) {
+  const orig = Module._load;
+  Module._load = function (req, parent, ...rest) {
+    if (req === '../core/config') {
+      return { config: { appHost: 'shop.test', admin: adminCfg } };
+    }
+    return orig.call(this, req, parent, ...rest);
+  };
+  delete require.cache[bootstrapPath];
+  try { return require(bootstrapPath); } finally { Module._load = orig; }
+}
+
+test('ensureAdmin: memakai ADMIN_USERNAME & ADMIN_PASSWORD dari .env apa adanya, sinkronisasi ulang DB, dan tolak promosi user biasa', async () => {
+  const db = require('../dist/server/core/db');
+  const sec = require('../dist/server/auth/security');
+  const { mockSnapshot, mockRestore } = require('../dist/server/core/mock-db');
+  const snap = mockSnapshot();
+  try {
+    // 1. Kosong -> tidak men-generate admin dengan password random
+    await loadBootstrap({ username: 'owner_nivo', email: '', password: '' }).ensureAdmin();
+    assert.equal(await db.rawCollection('users').countDocuments({ role: 'admin' }), 0);
+
+    // 2. Password .env dipakai langsung tanpa ditolak aturan weak() atau diganti random
+    await loadBootstrap({ username: 'OwnerNivo', email: '', password: 'nivo123' }).ensureAdmin();
+    const created = await db.rawCollection('users').findOne({ role: 'admin' });
+    assert.ok(created);
+    assert.equal(created.username, 'OwnerNivo');
+    assert.equal(await sec.verifyPassword('nivo123', created.password_hash), true);
+
+    // 3. Jika admin terkunci atau password .env diubah, startup berikutnya otomatis sync & buka kunci
+    await db.rawCollection('users').updateOne(
+      { id: created.id },
+      { $set: { failed_logins: 5, locked_until: new Date(Date.now() + 60000), status: 'disabled' } },
+    );
+    await loadBootstrap({ username: 'boss_nivo', email: '', password: 'baru_env_pass' }).ensureAdmin();
+    const synced = await db.rawCollection('users').findOne({ id: created.id });
+    assert.equal(synced.username, 'boss_nivo');
+    assert.equal(synced.status, 'active');
+    assert.equal(synced.failed_logins, 0);
+    assert.equal(synced.locked_until, null);
+    assert.equal(await sec.verifyPassword('baru_env_pass', synced.password_hash), true);
+
+    // 4. Case-insensitive query seperti di /api/auth/login menemukan username meski huruf besar-kecil beda
+    const ciFound = await db.rawCollection('users').findOne({
+      username: { $regex: `^${sec.escapeRegex('BOSS_NIVO')}$`, $options: 'i' },
+    });
+    assert.equal(ciFound && ciFound.id, created.id);
+
+    // 5. Fail-closed: jika username/email bertabrakan dengan akun role 'user', jangan dipromosikan menjadi admin
+    await db.rawCollection('users').insertOne({
+      id: 99, username: 'pelanggan', email: 'pelanggan@shop.test', password_hash: await sec.hashPassword('UserPass1!'),
+      role: 'user', status: 'active', balance: 0, failed_logins: 0, locked_until: null, created_at: new Date(),
+    });
+    await loadBootstrap({ username: 'pelanggan', email: 'pelanggan@shop.test', password: 'Override123' }).ensureAdmin();
+    const regular = await db.rawCollection('users').findOne({ id: 99 });
+    assert.equal(regular.role, 'user');
+    assert.equal(await sec.verifyPassword('UserPass1!', regular.password_hash), true);
+  } finally {
+    mockRestore(snap);
+  }
+});
+

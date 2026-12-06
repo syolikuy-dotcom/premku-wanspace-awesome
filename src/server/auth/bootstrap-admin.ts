@@ -1,4 +1,3 @@
-import * as crypto from 'crypto';
 import * as db from '../core/db';
 import { config } from '../core/config';
 import * as sec from './security';
@@ -17,35 +16,68 @@ async function hasAnyAdmin(): Promise<boolean> {
 }
 
 async function ensureAdmin() {
-  let username: string;
-  let email: string;
-  try {
-    username = fields.username.parse(config.admin.username || 'admin');
-    email = fields.email.parse(config.admin.email || defaultEmail());
-  } catch (e: any) {
-    log.warn('ADMIN_USERNAME / ADMIN_EMAIL tidak valid, pembuatan admin otomatis dilewati', {
-      alasan: e?.issues?.[0]?.message,
-    });
-    return;
+  const rawUser = String(config.admin.username || 'admin').trim() || 'admin';
+  const userValid = fields.email.safeParse(rawUser).success || /^[A-Za-z0-9._-]{2,40}$/.test(rawUser);
+  const username = userValid ? rawUser : 'admin';
+  if (!userValid) {
+    log.warn('ADMIN_USERNAME memuat karakter tidak valid, memakai fallback "admin"');
   }
 
+  const rawEmail = String(config.admin.email || '').trim().toLowerCase();
+  const email = fields.email.safeParse(rawEmail).success
+    ? rawEmail
+    : fields.email.safeParse(username).success
+      ? username.toLowerCase()
+      : defaultEmail();
+
+  const envPassword = String(config.admin.password || '');
   const users = db.rawCollection('users');
-  const ex = await users.findOne({ $or: [{ username }, { email }] });
+  let ex = await users.findOne({
+    $or: [
+      { username },
+      { username: { $regex: `^${sec.escapeRegex(username)}$`, $options: 'i' } },
+      { email },
+    ],
+  });
+  if (!ex && envPassword && !rawEmail) {
+    ex = await users.findOne({
+      role: 'admin',
+      $or: [{ email: { $in: [defaultEmail(), 'admin@nivo.local'] } }, { username: 'admin' }],
+    });
+  }
+
   if (ex) {
-    if (ex.role === 'admin') log.info('Admin siap', { username, email, status: ex.status });
-    else log.warn('Username/email admin sudah dipakai akun biasa, tidak dipromosikan otomatis.', { username, email });
+    if (ex.role !== 'admin') {
+      log.warn('Username/email admin sudah dipakai akun biasa, tidak dipromosikan otomatis.', { username, email });
+      return;
+    }
+    if (envPassword) {
+      const samePass = ex.password_hash ? await sec.verifyPassword(envPassword, ex.password_hash).catch(() => false) : false;
+      const canRename =
+        ex.username !== username &&
+        !(await users.findOne({ username: { $regex: `^${sec.escapeRegex(username)}$`, $options: 'i' }, id: { $ne: ex.id } }));
+      const needUnlock = ex.status !== 'active' || Number(ex.failed_logins || 0) > 0 || Boolean(ex.locked_until);
+      if (!samePass || canRename || needUnlock) {
+        const patch: Record<string, any> = {
+          status: 'active',
+          failed_logins: 0,
+          locked_until: null,
+          updated_at: new Date(),
+        };
+        if (canRename) patch.username = username;
+        if (!samePass) patch.password_hash = await sec.hashPassword(envPassword);
+        await users.updateOne({ id: ex.id }, { $set: patch });
+        log.info('Akun admin disinkronkan dengan .env', { username: canRename ? username : ex.username, email: ex.email });
+        return;
+      }
+    }
+    log.info('Admin siap', { username: ex.username, email: ex.email, status: ex.status });
     return;
   }
 
-  let password = config.admin.password;
-  let generated = false;
-  if (password && !fields.password.safeParse(password).success) {
-    log.warn('ADMIN_PASSWORD tidak memenuhi aturan (min 8 karakter, huruf besar, huruf kecil, angka, bukan password umum): dibuat password acak');
-    password = '';
-  }
-  if (!password) {
-    password = `${crypto.randomBytes(12).toString('base64url')}aA1`;
-    generated = true;
+  if (!envPassword) {
+    log.info('ADMIN_PASSWORD di .env belum diisi; lewati pembuatan admin otomatis');
+    return;
   }
 
   try {
@@ -55,7 +87,7 @@ async function ensureAdmin() {
       username,
       email,
       name: 'Administrator',
-      password_hash: await sec.hashPassword(password),
+      password_hash: await sec.hashPassword(envPassword),
       role: 'admin',
       status: 'active',
       balance: 0,
@@ -72,12 +104,7 @@ async function ensureAdmin() {
     if (isDup(e)) return;
     throw e;
   }
-  log.info('Admin dibuat otomatis dan tersimpan di database', { username, email });
-  if (generated) {
-    console.log(`\n  ┌─ AKUN ADMIN (ditampilkan SEKALI) ─────────────────────────\n  │ Username : ${username}\n  │ Email    : ${email}\n  │ Password : ${password}\n  │ Simpan sekarang lalu ganti di menu Akun saya.\n  └──────────────────────────────────────────────────────────\n`);
-  } else {
-    log.info('Password admin sesuai ADMIN_PASSWORD di .env');
-  }
+  log.info('Admin dibuat otomatis sesuai ADMIN_USERNAME & ADMIN_PASSWORD di .env', { username, email });
 }
 
 async function claimFirstAdmin({ username, email, password }: { username: string; email: string; password: string }): Promise<number> {

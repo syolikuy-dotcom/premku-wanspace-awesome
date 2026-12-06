@@ -15,9 +15,10 @@ const BAD = 'Username/email atau password salah.';
 export default route({ method: 'POST', limits: [lim.login] }, async (req, res) => {
   const d = schemas.login.parse(req.body);
   await turnstile.check(d.captcha, ip(req));
-  const u = await db.col('users').findOne({
-    $or: [{ username: d.identifier }, { email: d.identifier.toLowerCase() }],
-  });
+  const ident = d.identifier.trim();
+  const u =
+    (await db.col('users').findOne({ $or: [{ username: ident }, { email: ident.toLowerCase() }] })) ||
+    (await db.col('users').findOne({ username: { $regex: `^${sec.escapeRegex(ident)}$`, $options: 'i' } }));
   const LOCKED = new AppError(429, 'locked', `Akun dikunci sementara karena terlalu banyak percobaan. Coba lagi dalam ${loginFlow.LOCK_MIN} menit.`);
   const slot = u ? await loginFlow.reserveAttempt(req, u.id) : null;
   if (u && slot === null) { await sec.dummyVerify(d.password); throw LOCKED; }

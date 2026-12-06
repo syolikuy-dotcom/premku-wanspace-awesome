@@ -40,7 +40,7 @@ const CONFIRM_ERR = { message: 'Konfirmasi password tidak cocok.', path: ['confi
 
 export const schemas = {
   register: z.object({ name, username, email, password, confirm: z.string(), captcha }).strict().refine(confirmed, CONFIRM_ERR),
-  login: z.object({ identifier: z.string().trim().min(3).max(190), password: z.string().min(1).max(128), captcha }).strict(),
+  login: z.object({ identifier: z.string().trim().min(2).max(190), password: z.string().min(1).max(128), captcha }).strict(),
   forgot: z.object({ email, captcha }).strict(),
   reset: z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/), password, confirm: z.string() }).strict().refine(confirmed, CONFIRM_ERR),
   login2fa: z.object({ challenge: z.string().min(20).max(200), code: code2fa }).strict(),
