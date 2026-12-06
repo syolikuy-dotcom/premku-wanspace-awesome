@@ -3,7 +3,7 @@ import type { Db as MongoDb } from 'mongodb';
 import { config } from './config';
 import { once } from './singleton';
 import { withLock } from './locks';
-import { mockCollection, mockNextSeq } from './mock-db';
+import { mockCollection, mockNextSeq, mockRestore, mockSnapshot } from './mock-db';
 
 export type Row = Record<string, any>;
 export type Filter = Record<string, any>;
@@ -252,7 +252,15 @@ export async function tx<T>(fn: (s: DbSession) => Promise<T>): Promise<T> {
   await ensureInit();
   const mdb = await getMongoDb();
   if (!mdb || !state.client) {
-    return fn({ col: (n) => rawCol(n), nextSeq: (n) => rawNextSeq(n) });
+    return withLock('mongo-standalone-tx', async () => {
+      const snap = mockSnapshot();
+      try {
+        return await fn({ col: (n) => rawCol(n), nextSeq: (n) => rawNextSeq(n) });
+      } catch (e) {
+        mockRestore(snap);
+        throw e;
+      }
+    });
   }
   const session = state.client.startSession();
   try {

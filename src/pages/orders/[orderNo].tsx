@@ -17,6 +17,7 @@ const LIVE = ['pending', 'paid', 'processing'];
 export default function OrderPage(props: OrderProps) {
   const [o, setO] = useState(props.order);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  useEffect(() => { setO(props.order); setErr(''); }, [props.order]);
   usePoll(LIVE.includes(o.status), `/api/orders/${o.orderNo}`, setO, props.order);
   const check = async () => { setBusy(true); setErr(''); try { setO(await api(`/api/orders/${o.orderNo}?force=1`, { method: 'GET' })); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
   const cancel = async () => {

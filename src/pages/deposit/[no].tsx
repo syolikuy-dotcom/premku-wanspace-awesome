@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Layout from '@/components/Layout';
 import PayBox from '@/components/PayBox';
@@ -15,6 +15,7 @@ export const getServerSideProps = ssr('depositView');
 export default function DepositView(props: DepositViewProps) {
   const [d, setD] = useState(props.deposit);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  useEffect(() => { setD(props.deposit); setErr(''); }, [props.deposit]);
   usePoll(d.status === 'pending', `/api/deposits/${d.depositNo}`, setD, props.deposit);
   const check = async () => { setBusy(true); setErr(''); try { setD(await api(`/api/deposits/${d.depositNo}?force=1`, { method: 'GET' })); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
   const cancel = async () => {

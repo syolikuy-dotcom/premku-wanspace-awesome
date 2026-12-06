@@ -29,7 +29,7 @@ export default function Home(props: HomeProps) {
     ['bag', 'c-green', 'Produk terjual', stats.sold, 'dari semua pesanan sukses'],
     ['receipt', 'c-blue', 'Transaksi sukses', stats.trx, 'selesai dan terkirim'],
     ['users', 'c-purple', 'Pelanggan', stats.users, `+${stats.today} hari ini`],
-    ['pulse', 'c-orange', 'Sedang online', stats.online, 'dalam 5 menit terakhir'],
+    ['pulse', 'c-orange', 'Sedang online', stats.online, 'dalam 10 menit terakhir'],
   ];
   return (
     <Layout {...props} metaTitle={`${site.name} – ${site.tagline}`} desc={`${site.name} adalah toko produk digital premium: aplikasi premium, akun instan, dan tools kreator dengan harga bersahabat. Bayar via QRIS atau saldo, akun langsung terkirim otomatis.`} canonical="/" ld={[organizationLd(site), websiteLd(site), faqLd(FAQ as [string, string][])]}>

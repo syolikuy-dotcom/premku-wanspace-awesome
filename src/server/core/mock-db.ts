@@ -465,3 +465,22 @@ export async function mockNextSeq(name: string): Promise<number> {
   s.seq[name] = (s.seq[name] || 0) + 1;
   return s.seq[name];
 }
+
+export interface MockSnapshot {
+  seq: Record<string, number>;
+  cols: Map<string, Row[]>;
+}
+
+export function mockSnapshot(): MockSnapshot {
+  const s = getStore();
+  const cols = new Map<string, Row[]>();
+  for (const [k, arr] of s.cols.entries()) cols.set(k, arr.map(cloneVal));
+  return { seq: { ...s.seq }, cols };
+}
+
+export function mockRestore(snap: MockSnapshot): void {
+  const s = getStore();
+  s.seq = snap.seq;
+  s.cols.clear();
+  for (const [k, arr] of snap.cols.entries()) s.cols.set(k, arr);
+}

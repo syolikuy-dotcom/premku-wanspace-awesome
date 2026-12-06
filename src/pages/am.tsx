@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -59,6 +59,7 @@ export default function AM(props: AmProps) {
   const { user, price, pending, history } = props;
   const router = useRouter(); const k1 = useIdemKey(); const k2 = useIdemKey();
   const [tab, setTab] = useState<Tab>(props.tab);
+  useEffect(() => { setTab(props.tab); }, [props.tab]);
   const [email, setEmail] = useState(''); const [qty, setQty] = useState(5);
   const [busy, setBusy] = useState(''); const [msg, setMsg] = useState<Msg | null>(null); const [bulk, setBulk] = useState<AmResult[] | null>(null);
   const refresh = () => router.replace(router.asPath, undefined, { scroll: false });

@@ -36,54 +36,63 @@ async function _create({ user, kind, email, qty, idemKey }: { user: SessionUser;
     return p;
   };
   const col = db.col('am_orders');
-  const prior = await col.findOne({ user_id: user.id, idem_key: idemKey });
-  if (prior) return { order: reuse(prior), fresh: false };
-  const s = await settings.get();
-  const unit = s.am_price;
-  const total = unit * qty;
-  if (kind === 'single') {
-    const n = await col.countDocuments({ user_id: user.id, kind: 'single', status: { $in: ['processing', 'pending_verify'] } });
-    if (n >= 5) throw new AppError(429, 'too_many_pending', 'Masih ada pesanan yang belum diverifikasi. Verifikasi atau batalkan dulu.');
-  }
-  const now = new Date();
-  for (let i = 0; i < 4; i++) {
-    const no = sec.newNo('AM');
-    try {
-      await db.tx(async (t) => {
-        await bal.apply(t, { userId: user.id, amount: -total, type: 'am', refType: 'am', refId: no, note: kind === 'single' ? 'Order AM eceran' : `Order AM bulk x${qty}` });
-        const aid = await t.nextSeq('am_orders');
-        await t.col('am_orders').insertOne({
-          id: aid,
-          order_no: no,
-          user_id: user.id,
-          kind,
-          email: email || null,
-          qty,
-          unit_price: unit,
-          total,
-          status: 'processing',
-          idem_key: idemKey,
-          premku_invoice: null,
-          result_enc: null,
-          fail_reason: null,
-          attempts: 0,
-          refunded_at: null,
-          created_at: now,
-          updated_at: now,
-        });
-      });
-      return { order: (await byNo(no))!, fresh: true };
-    } catch (e) {
-      if (isDup(e, 'uq_am_idem')) return { order: reuse((await col.findOne({ user_id: user.id, idem_key: idemKey }))!), fresh: false };
-      if (e instanceof AppError && e.code === 'insufficient_balance') {
-        const winner = await col.findOne({ user_id: user.id, idem_key: idemKey });
-        if (winner) return { order: reuse(winner), fresh: false };
-      }
-      if (isDup(e, 'uq_am_no')) continue;
-      throw e;
+  const fastPrior = await col.findOne({ user_id: user.id, idem_key: idemKey });
+  if (fastPrior) return { order: reuse(fastPrior), fresh: false };
+
+  return withLock(`am-idem:${user.id}:${idemKey}`, async () => {
+    const prior = await col.findOne({ user_id: user.id, idem_key: idemKey });
+    if (prior) return { order: reuse(prior), fresh: false };
+    const s = await settings.get();
+    const unit = s.am_price;
+    const total = unit * qty;
+    if (kind === 'single') {
+      const n = await col.countDocuments({ user_id: user.id, kind: 'single', status: { $in: ['processing', 'pending_verify'] } });
+      if (n >= 5) throw new AppError(429, 'too_many_pending', 'Masih ada pesanan yang belum diverifikasi. Verifikasi atau batalkan dulu.');
     }
-  }
-  throw new AppError(500, 'server_error', 'Gagal membuat nomor pesanan. Coba lagi.');
+    const now = new Date();
+    for (let i = 0; i < 4; i++) {
+      const no = sec.newNo('AM');
+      try {
+        let reusedOrder: Row | null = null;
+        await db.tx(async (t) => {
+          const existing = await t.col('am_orders').findOne({ user_id: user.id, idem_key: idemKey });
+          if (existing) { reusedOrder = reuse(existing); return; }
+          await bal.apply(t, { userId: user.id, amount: -total, type: 'am', refType: 'am', refId: no, note: kind === 'single' ? 'Order AM eceran' : `Order AM bulk x${qty}` });
+          const aid = await t.nextSeq('am_orders');
+          await t.col('am_orders').insertOne({
+            id: aid,
+            order_no: no,
+            user_id: user.id,
+            kind,
+            email: email || null,
+            qty,
+            unit_price: unit,
+            total,
+            status: 'processing',
+            idem_key: idemKey,
+            premku_invoice: null,
+            result_enc: null,
+            fail_reason: null,
+            attempts: 0,
+            refunded_at: null,
+            created_at: now,
+            updated_at: now,
+          });
+        });
+        if (reusedOrder) return { order: reusedOrder, fresh: false };
+        return { order: (await byNo(no))!, fresh: true };
+      } catch (e) {
+        if (isDup(e, 'uq_am_idem')) return { order: reuse((await col.findOne({ user_id: user.id, idem_key: idemKey }))!), fresh: false };
+        if (e instanceof AppError && e.code === 'insufficient_balance') {
+          const winner = await col.findOne({ user_id: user.id, idem_key: idemKey });
+          if (winner) return { order: reuse(winner), fresh: false };
+        }
+        if (isDup(e, 'uq_am_no')) continue;
+        throw e;
+      }
+    }
+    throw new AppError(500, 'server_error', 'Gagal membuat nomor pesanan. Coba lagi.');
+  });
 }
 
 const runSingle = (id: number) => withLock(`am:${id}`, async () => {
@@ -91,10 +100,11 @@ const runSingle = (id: number) => withLock(`am:${id}`, async () => {
   if (!o || o.status !== 'processing') return o;
   try {
     const r = await premku.am('buy_single', { email: o.email });
-    if (!r.invoice) throw new PremkuError('ambiguous', 'invoice kosong');
+    const inv = r.invoice || (r.data && typeof r.data === 'object' && !Array.isArray(r.data) ? (r.data as Record<string, any>).invoice : undefined);
+    if (!inv) throw new PremkuError('ambiguous', 'invoice kosong');
     await db.col('am_orders').updateOne(
       { id: o.id, status: 'processing' },
-      { $set: { status: 'pending_verify', premku_invoice: String(r.invoice).slice(0, 64), updated_at: new Date() } },
+      { $set: { status: 'pending_verify', premku_invoice: String(inv).slice(0, 64), updated_at: new Date() } },
     );
   } catch (e: any) {
     if (e instanceof PremkuError && e.kind === 'definitive') return _refund(o, e.message);
@@ -151,7 +161,13 @@ const runBulk = (id: number) => withLock(`am:${id}`, async () => {
   await db.col('am_orders').updateOne({ id: o.id }, { $inc: { attempts: 1 }, $set: { updated_at: new Date() } });
   try {
     const r = await premku.am('buy_bulk', { qty: o.qty, ref_id: o.order_no });
-    const rows = (Array.isArray(r.data) ? r.data : []).slice(0, 200)
+    const rawList = Array.isArray(r.data)
+      ? r.data
+      : r.data && typeof r.data === 'object' && Array.isArray((r.data as Record<string, any>).data)
+        ? (r.data as Record<string, any>).data
+        : [];
+    const inv = r.invoice || (r.data && typeof r.data === 'object' && !Array.isArray(r.data) ? (r.data as Record<string, any>).invoice : undefined);
+    const rows = rawList.slice(0, 200)
       .map((x: Row) => ({ email: String(x.email || '').slice(0, 190), link: String(x.link || '').slice(0, 600) }))
       .filter((x: Row) => x.email);
     if (!rows.length) throw new PremkuError('ambiguous', 'hasil kosong');
@@ -160,7 +176,7 @@ const runBulk = (id: number) => withLock(`am:${id}`, async () => {
       {
         $set: {
           status: 'success',
-          premku_invoice: r.invoice ? String(r.invoice).slice(0, 64) : null,
+          premku_invoice: inv ? String(inv).slice(0, 64) : null,
           result_enc: sec.encrypt(rows),
           updated_at: new Date(),
         },

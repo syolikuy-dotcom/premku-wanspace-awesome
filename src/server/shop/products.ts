@@ -77,6 +77,7 @@ function sync(): Promise<{ count: number }> {
     for (const row of existing) known.set(Number(row.premku_id), row);
 
     const touched: number[] = [];
+    const pendingUpdates: Array<() => Promise<unknown>> = [];
     for (const p of list) {
       const pid = Number(p.id);
       const cost = Math.max(0, Math.floor(Number(p.price) || 0));
@@ -89,10 +90,8 @@ function sync(): Promise<{ count: number }> {
       if (ex) {
         const nextPrice = Number(ex.price_locked) === 1 ? Number(ex.price) : price;
         if (Number(ex.cost) !== cost || Number(ex.stock) !== stock || Number(ex.price) !== nextPrice) {
-          await col.updateOne(
-            { id: Number(ex.id) },
-            { $set: { cost, stock, stock_synced_at: now, price: nextPrice, updated_at: now } },
-          );
+          const eid = Number(ex.id);
+          pendingUpdates.push(() => col.updateOne({ id: eid }, { $set: { cost, stock, stock_synced_at: now, price: nextPrice, updated_at: now } }));
         } else {
           touched.push(Number(ex.id));
         }
@@ -129,6 +128,9 @@ function sync(): Promise<{ count: number }> {
         }
       }
     }
+    for (let i = 0; i < pendingUpdates.length; i += 10) {
+      await Promise.all(pendingUpdates.slice(i, i + 10).map((fn) => fn()));
+    }
     if (touched.length) {
       await col.updateMany({ id: { $in: touched } }, { $set: { stock_synced_at: now } });
     }
@@ -157,7 +159,9 @@ async function ensureFresh() {
     log.warn('sinkron produk gagal', { msg: e?.message });
     st.lastSync = Date.now() - 30000;
   });
-  if (!any) await p;
+  if (!any) {
+    await Promise.race([p, new Promise<void>((r) => setTimeout(r, 8000))]);
+  }
 }
 
 async function repriceAll() {

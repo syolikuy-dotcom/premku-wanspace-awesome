@@ -26,44 +26,49 @@ async function create({ user, amount, idemKey }: { user: SessionUser; amount: nu
     return p;
   };
   const col = db.col('deposits');
-  const prior = await col.findOne({ user_id: user.id, idem_key: idemKey });
-  if (prior) return reuse(prior);
-  const n = await col.countDocuments({ user_id: user.id, status: 'pending', created_at: { $gt: new Date(Date.now() - 3600e3) } });
-  if (n >= 3) throw new AppError(429, 'too_many_pending', 'Masih ada deposit menunggu bayar. Selesaikan atau batalkan dulu.');
+  const fastPrior = await col.findOne({ user_id: user.id, idem_key: idemKey });
+  if (fastPrior) return reuse(fastPrior);
 
-  let no: string | null = null;
-  const now = new Date();
-  for (let i = 0; i < 4 && !no; i++) {
-    const c = sec.newNo('DP');
-    try {
-      const did = await db.nextSeq('deposits');
-      await col.insertOne({
-        id: did,
-        deposit_no: c,
-        user_id: user.id,
-        amount,
-        status: 'pending',
-        idem_key: idemKey,
-        pay_invoice: null,
-        qr: null,
-        unique_code: null,
-        amount_due: amount,
-        expires_at: null,
-        last_check_at: null,
-        credited_at: null,
-        created_at: now,
-        updated_at: now,
-      });
-      no = c;
-    } catch (e) {
-      if (isDup(e, 'uq_deposits_idem')) return reuse((await col.findOne({ user_id: user.id, idem_key: idemKey }))!);
-      if (isDup(e, 'uq_deposits_no')) continue;
-      throw e;
+  const d = await withLock(`deposit-idem:${user.id}:${idemKey}`, async () => {
+    const prior = await col.findOne({ user_id: user.id, idem_key: idemKey });
+    if (prior) return reuse(prior);
+    const n = await col.countDocuments({ user_id: user.id, status: 'pending', created_at: { $gt: new Date(Date.now() - 3600e3) } });
+    if (n >= 3) throw new AppError(429, 'too_many_pending', 'Masih ada deposit menunggu bayar. Selesaikan atau batalkan dulu.');
+
+    let no: string | null = null;
+    const now = new Date();
+    for (let i = 0; i < 4 && !no; i++) {
+      const c = sec.newNo('DP');
+      try {
+        const did = await db.nextSeq('deposits');
+        await col.insertOne({
+          id: did,
+          deposit_no: c,
+          user_id: user.id,
+          amount,
+          status: 'pending',
+          idem_key: idemKey,
+          pay_invoice: null,
+          qr: null,
+          unique_code: null,
+          amount_due: amount,
+          expires_at: null,
+          last_check_at: null,
+          credited_at: null,
+          created_at: now,
+          updated_at: now,
+        });
+        no = c;
+      } catch (e) {
+        if (isDup(e, 'uq_deposits_idem')) return reuse((await col.findOne({ user_id: user.id, idem_key: idemKey }))!);
+        if (isDup(e, 'uq_deposits_no')) continue;
+        throw e;
+      }
     }
-  }
-  if (!no) throw new AppError(500, 'server_error', 'Gagal membuat nomor deposit. Coba lagi.');
-  const d = await byNo(no);
-  return withLock(`deposit:${d!.id}`, async () => _ensurePayment(await byId(d!.id)));
+    if (!no) throw new AppError(500, 'server_error', 'Gagal membuat nomor deposit. Coba lagi.');
+    return (await byNo(no))!;
+  });
+  return withLock(`deposit:${d.id}`, async () => _ensurePayment(await byId(d.id)));
 }
 
 async function _ensurePayment(d: Row) {

@@ -40,97 +40,109 @@ function reuse(prior: Row, want: Want): Row {
 async function createOrder({ user, productId, qty, method, idemKey }: { user: SessionUser; productId: number; qty: number; method: Method; idemKey: string }): Promise<Row> {
   const want = { productId, qty, method };
   const ordersCol = db.col('orders');
-  const prior = await ordersCol.findOne({ user_id: user.id, idem_key: idemKey });
-  if (prior) return reuse(prior, want);
+  const fastPrior = await ordersCol.findOne({ user_id: user.id, idem_key: idemKey });
+  if (fastPrior) return reuse(fastPrior, want);
 
-  const product = await products.rowById(productId);
-  if (!product || !product.premku_id) throw new AppError(404, 'product_not_found', 'Produk tidak ditemukan atau sedang tidak dijual.');
-  const sup = premku.health().state;
-  if (sup === 'down' || sup === 'auth' || sup === 'unconfigured') {
-    throw new AppError(503, 'supplier_down', 'Pengiriman produk sedang tidak aktif atau gangguan supplier. Pesanan belum dibuat dan saldo kamu tidak terpotong. Coba lagi nanti.');
-  }
-  let stock = product.stock;
-  try { stock = await products.liveStock(product); } catch (e: any) { log.warn('stok realtime gagal, pakai cache', { msg: e?.message }); }
-  if (stock < qty) throw new AppError(409, 'out_of_stock', stock > 0 ? `Stok tersisa ${stock}.` : 'Stok habis.');
-  const unit = Number(product.price);
-  if (!(unit > 0)) throw new AppError(409, 'price_unavailable', 'Harga produk belum tersedia.');
-  const total = unit * qty;
+  const created = await withLock(`order-idem:${user.id}:${idemKey}`, async () => {
+    const prior = await ordersCol.findOne({ user_id: user.id, idem_key: idemKey });
+    if (prior) return reuse(prior, want);
 
-  const inflight = await ordersCol.countDocuments({ user_id: user.id, status: { $in: ['paid', 'processing'] } });
-  if (inflight >= 10) throw new AppError(429, 'too_many_inflight', 'Masih ada beberapa pesananmu yang sedang diproses. Tunggu sampai selesai sebelum memesan lagi.');
-  if (method === 'qris') {
-    const n = await ordersCol.countDocuments({ user_id: user.id, status: 'pending', created_at: { $gt: new Date(Date.now() - 3600e3) } });
-    if (n >= 5) throw new AppError(429, 'too_many_pending', 'Masih ada beberapa pesanan menunggu bayar. Selesaikan atau batalkan dulu.');
-  }
-
-  let orderNo: string | null = null;
-  const now = new Date();
-  for (let i = 0; i < 4 && !orderNo; i++) {
-    const no = sec.newNo('PT');
-    const baseDoc = {
-      order_no: no,
-      user_id: user.id,
-      product_id: product.id,
-      product_name: product.name,
-      qty,
-      unit_price: unit,
-      total,
-      pay_method: method,
-      status: method === 'balance' ? 'paid' : 'pending',
-      idem_key: idemKey,
-      premku_ref: no,
-      premku_invoice: null,
-      pay_invoice: null,
-      pay_qr: null,
-      pay_unique: null,
-      amount_due: total,
-      expires_at: null,
-      last_check_at: null,
-      paid_at: method === 'balance' ? now : null,
-      completed_at: null,
-      refunded_at: null,
-      accounts_enc: null,
-      fail_reason: null,
-      attempts: 0,
-      notified_at: null,
-      notify_tries: 0,
-      created_at: now,
-      updated_at: now,
-    };
-    try {
-      if (method === 'balance') {
-        await db.tx(async (t) => {
-          await bal.apply(t, { userId: user.id, amount: -total, type: 'purchase', refType: 'order', refId: no, note: `Pembelian ${product.name}`.slice(0, 160) });
-          const oid = await t.nextSeq('orders');
-          await t.col('orders').insertOne({ id: oid, ...baseDoc });
-        });
-      } else {
-        const oid = await db.nextSeq('orders');
-        await ordersCol.insertOne({ id: oid, ...baseDoc });
-      }
-      orderNo = no;
-    } catch (e) {
-      if (isDup(e, 'uq_orders_idem')) return reuse((await ordersCol.findOne({ user_id: user.id, idem_key: idemKey }))!, want);
-      if (e instanceof AppError && e.code === 'insufficient_balance') {
-        const winner = await ordersCol.findOne({ user_id: user.id, idem_key: idemKey });
-        if (winner) return reuse(winner, want);
-      }
-      if (isDup(e, 'uq_orders_no') || isDup(e, 'uq_orders_ref')) continue;
-      throw e;
+    const product = await products.rowById(productId);
+    if (!product || !product.premku_id) throw new AppError(404, 'product_not_found', 'Produk tidak ditemukan atau sedang tidak dijual.');
+    const sup = premku.health().state;
+    if (sup === 'down' || sup === 'auth' || sup === 'unconfigured') {
+      throw new AppError(503, 'supplier_down', 'Pengiriman produk sedang tidak aktif atau gangguan supplier. Pesanan belum dibuat dan saldo kamu tidak terpotong. Coba lagi nanti.');
     }
+    let stock = product.stock;
+    try { stock = await products.liveStock(product); } catch (e: any) { log.warn('stok realtime gagal, pakai cache', { msg: e?.message }); }
+    if (stock < qty) throw new AppError(409, 'out_of_stock', stock > 0 ? `Stok tersisa ${stock}.` : 'Stok habis.');
+    const unit = Number(product.price);
+    if (!(unit > 0)) throw new AppError(409, 'price_unavailable', 'Harga produk belum tersedia.');
+    const total = unit * qty;
+
+    const inflight = await ordersCol.countDocuments({ user_id: user.id, status: { $in: ['paid', 'processing'] } });
+    if (inflight >= 10) throw new AppError(429, 'too_many_inflight', 'Masih ada beberapa pesananmu yang sedang diproses. Tunggu sampai selesai sebelum memesan lagi.');
+    if (method === 'qris') {
+      const n = await ordersCol.countDocuments({ user_id: user.id, status: 'pending', created_at: { $gt: new Date(Date.now() - 3600e3) } });
+      if (n >= 5) throw new AppError(429, 'too_many_pending', 'Masih ada beberapa pesanan menunggu bayar. Selesaikan atau batalkan dulu.');
+    }
+
+    let orderNo: string | null = null;
+    let reusedOrder: Row | null = null;
+    const now = new Date();
+    for (let i = 0; i < 4 && !orderNo && !reusedOrder; i++) {
+      const no = sec.newNo('PT');
+      const baseDoc = {
+        order_no: no,
+        user_id: user.id,
+        product_id: product.id,
+        product_name: product.name,
+        qty,
+        unit_price: unit,
+        total,
+        pay_method: method,
+        status: method === 'balance' ? 'paid' : 'pending',
+        idem_key: idemKey,
+        premku_ref: no,
+        premku_invoice: null,
+        pay_invoice: null,
+        pay_qr: null,
+        pay_unique: null,
+        amount_due: total,
+        expires_at: null,
+        last_check_at: null,
+        paid_at: method === 'balance' ? now : null,
+        completed_at: null,
+        refunded_at: null,
+        accounts_enc: null,
+        fail_reason: null,
+        attempts: 0,
+        notified_at: null,
+        notify_tries: 0,
+        created_at: now,
+        updated_at: now,
+      };
+      try {
+        if (method === 'balance') {
+          await db.tx(async (t) => {
+            const existing = await t.col('orders').findOne({ user_id: user.id, idem_key: idemKey });
+            if (existing) { reusedOrder = reuse(existing, want); return; }
+            await bal.apply(t, { userId: user.id, amount: -total, type: 'purchase', refType: 'order', refId: no, note: `Pembelian ${product.name}`.slice(0, 160) });
+            const oid = await t.nextSeq('orders');
+            await t.col('orders').insertOne({ id: oid, ...baseDoc });
+          });
+        } else {
+          const oid = await db.nextSeq('orders');
+          await ordersCol.insertOne({ id: oid, ...baseDoc });
+        }
+        if (!reusedOrder) orderNo = no;
+      } catch (e) {
+        if (isDup(e, 'uq_orders_idem')) return reuse((await ordersCol.findOne({ user_id: user.id, idem_key: idemKey }))!, want);
+        if (e instanceof AppError && e.code === 'insufficient_balance') {
+          const winner = await ordersCol.findOne({ user_id: user.id, idem_key: idemKey });
+          if (winner) return reuse(winner, want);
+        }
+        if (isDup(e, 'uq_orders_no') || isDup(e, 'uq_orders_ref')) continue;
+        throw e;
+      }
+    }
+    if (reusedOrder) return reusedOrder;
+    if (!orderNo) throw new AppError(500, 'server_error', 'Gagal membuat nomor pesanan. Coba lagi.');
+    return (await byNo(orderNo))!;
+  });
+
+  if (method === 'qris') return ensurePayment(created);
+  if (created.status === 'paid' || created.status === 'processing') {
+    if (config.isVercel) {
+      await Promise.race([
+        reconcile(created.id).catch((e: any) => log.error('fulfill awal gagal', { order: created.order_no, msg: e?.message })),
+        new Promise<void>((r) => setTimeout(r, 8000)),
+      ]);
+      return (await byNo(created.order_no)) || created;
+    }
+    setImmediate(() => reconcile(created.id).catch((e: any) => log.error('fulfill awal gagal', { order: created.order_no, msg: e?.message })));
   }
-  if (!orderNo) throw new AppError(500, 'server_error', 'Gagal membuat nomor pesanan. Coba lagi.');
-  const order = (await byNo(orderNo))!;
-  if (method === 'qris') return ensurePayment(order);
-  if (config.isVercel) {
-    await Promise.race([
-      reconcile(order.id).catch((e: any) => log.error('fulfill awal gagal', { order: orderNo, msg: e?.message })),
-      new Promise<void>((r) => setTimeout(r, 8000)),
-    ]);
-    return (await byNo(orderNo)) || order;
-  }
-  setImmediate(() => reconcile(order.id).catch((e: any) => log.error('fulfill awal gagal', { order: orderNo, msg: e?.message })));
-  return order;
+  return created;
 }
 
 async function _ensurePayment(o: Row) {

@@ -1,4 +1,5 @@
 import { route } from '@/server/http/api';
+import { lim } from '@/server/http/limits';
 import * as db from '@/server/core/db';
 import type { Row } from '@/server/core/db';
 import { ok } from '@/server/http/http';
@@ -14,7 +15,7 @@ const maskFirstName = (v: unknown): string => {
   return c.length <= 3 ? `${c[0]}***` : `${c.slice(0, 2).join('')}***${c[c.length - 1]}`;
 };
 
-export default route({ method: 'GET' }, async (_req, res) => {
+export default route({ method: 'GET', session: false, body: 'none', limits: [lim.api] }, async (_req, res) => {
   if (Date.now() - recentCache.at > 20000) {
     const rows = await db.col('orders').findMany(
       { status: 'success', completed_at: { $ne: null } },
@@ -34,6 +35,6 @@ export default route({ method: 'GET' }, async (_req, res) => {
     });
     recentCache.at = Date.now();
   }
-  res.setHeader('Cache-Control', 'public, max-age=20');
+  res.setHeader('Cache-Control', 'public, max-age=20, s-maxage=20');
   ok(res, { items: recentCache.v });
 });

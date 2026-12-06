@@ -35,6 +35,7 @@ const INDEXES: IndexSpec[] = [
   { col: 'products', keys: { slug: 1 }, opts: { unique: true, name: 'uq_products_slug' } },
   { col: 'products', keys: { premku_id: 1 }, opts: { unique: true, name: 'uq_products_premku', partialFilterExpression: { premku_id: { $type: 'number' } } } },
   { col: 'products', keys: { active: 1, category: 1 }, opts: { name: 'ix_products_list' } },
+  { col: 'products', keys: { active: 1, id: -1 }, opts: { name: 'ix_products_active_id' } },
 
   // orders
   { col: 'orders', keys: { id: 1 }, opts: { unique: true, name: 'uq_orders_id' } },
@@ -74,17 +75,23 @@ const INDEXES: IndexSpec[] = [
   { col: 'alert_state', keys: { k: 1 }, opts: { unique: true, name: 'uq_alert_k' } },
 ];
 
+const MIGRATION_VERSION = 'mongo_indexes_v2';
+
 async function run() {
-  for (const ix of INDEXES) {
-    try {
-      await db.rawCollection(ix.col).createIndex(ix.keys, ix.opts);
-    } catch (e: any) {
-      log.warn('indeks MongoDB dilewati', { col: ix.col, name: ix.opts.name, msg: e?.message });
-    }
-  }
-  await db.rawCollection('schema_migrations').updateOne(
+  const migCol = db.rawCollection('schema_migrations');
+  const existing = await migCol.findOne({ id: 1 }, { projection: { name: 1 } }).catch(() => null);
+  if (existing && existing.name === MIGRATION_VERSION) return;
+
+  await Promise.all(
+    INDEXES.map((ix) =>
+      db.rawCollection(ix.col).createIndex(ix.keys, ix.opts).catch((e: any) => {
+        log.warn('indeks MongoDB dilewati', { col: ix.col, name: ix.opts.name, msg: e?.message });
+      }),
+    ),
+  );
+  await migCol.updateOne(
     { id: 1 },
-    { $set: { id: 1, name: 'mongo_indexes_v1', applied_at: new Date() } },
+    { $set: { id: 1, name: MIGRATION_VERSION, applied_at: new Date() } },
     { upsert: true },
   );
 }

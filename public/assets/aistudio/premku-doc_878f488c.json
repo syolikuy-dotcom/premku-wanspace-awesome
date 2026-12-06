@@ -1,0 +1,605 @@
+Logo
+API Docs
+
+Getting Started
+Pengenalan
+Autentikasi
+Base URL
+User Endpoints
+Cek Profile
+Order Endpoints
+Create Order
+INSTANT
+Cek Status
+List Produk
+Cek Stok
+Webhook Events
+Callback Webhook
+NEW
+Alight Motion Endpoints
+Buy Bulk
+Buy Single
+Verify Single
+Cancel Single
+Deposit Endpoints
+Deposit Saldo
+Status Deposit
+Cancel Deposit
+Reference
+Kode Error
+Contoh PHP & JS
+API Documentation .
+Integrasikan layanan produk digital premiumku.store ke dalam aplikasi Anda secara otomatis. Mendukung transaksi 24 jam dengan Instant Delivery System (akun langsung dikirim pada response), Callback Webhook, fitur Idempotency (`ref_id`), dan potongan harga otomatis sesuai Level Akun.
+
+Versi 3.8 (Instant + Webhook)
+Stable Release
+Autentikasi & Keamanan IP
+Setiap request ke API wajib menyertakan parameter api_key. Anda juga dapat mengatur Callback URL, melihat API Secret (untuk verifikasi HMAC Webhook), serta mengunci IP Whitelist melalui halaman Profil Pengguna.
+
+Penting: Jangan pernah membagikan API Key & API Secret Anda kepada siapapun. Jika bocor, segera generate ulang di halaman Profil / Dashboard.
+Base URL
+https://premku.com/api/
+HTTPS Only
+Cek Profile
+POST
+Mendapatkan informasi detail akun seperti username, saldo saat ini, dan nomor whatsapp. Berguna untuk validasi koneksi sebelum transaksi.
+
+Parameter Body
+api_key
+String • Wajib
+Kunci akses API Anda.
+Endpoint URL
+POST
+https://premku.com/api/profile
+JSON Body
+{
+  "api_key": "YOUR_KEY"
+}
+200 OK
+JSON Response
+{
+  "success": true,
+  "data": {
+      "username": "premku",
+      "whatsapp": "62812345678",
+      "saldo": 50000,
+      "level": "vip",
+      "registered_at": "2025-01-01 12:00:00"
+  }
+}
+Create Order
+Instant Delivery
+POST
+⚡ INSTANT ATOMIC DELIVERY: Sistem langsung memotong saldo sesuai diskon level Anda dan menyerahkan username serta password akun di dalam array data.accounts detik itu juga tanpa perlu menunggu cron. Jika Anda mengisi Callback URL di profil, sistem juga akan mengirimkan webhook otomatis ke server Anda.
+
+Parameter Body
+api_key
+String • Wajib
+Kunci akses API akun Anda.
+product_id
+Integer • Wajib
+ID Produk (Lihat di endpoint List Produk).
+qty
+Integer • Wajib
+Jumlah akun yang dibeli (Min: 1, Max: 1000).
+ref_id
+String • Wajib
+ID Transaksi Unik dari sistem Anda (Idempotency Key). Jika koneksi terputus dan Anda mengirim ulang ref_id yang sama, saldo tidak akan terpotong dua kali dan sistem akan mengembalikan data akun dari transaksi pertama.
+Endpoint URL
+POST
+https://premku.com/api/order
+JSON Request
+{
+  "api_key": "YOUR_KEY",
+  "product_id": 8,
+  "qty": 1,
+  "ref_id": "INV-1029384756"
+}
+200 OK
+Success Response (Instant Account)
+{
+  "success": true,
+  "message": "Order sukses.",
+  "data": {
+      "invoice": "API-20261015230801-A3159D",
+      "ref_id": "INV-1029384756",
+      "product": "Viu Premium Lifetime",
+      "qty": 1,
+      "price": 9500,
+      "total": 9500,
+      "status": "success",
+      "accounts": [
+          {
+              "username": "user@example.com",
+              "password": "pass123"
+          }
+      ],
+      "balance_after": 130500
+  }
+}
+Common Errors
+400 Bad Request
+Saldo tidak mencukupi, stok habis, atau IP Anda tidak terdaftar pada IP Whitelist.
+
+200 Idempotent Hit
+Jika ref_id sudah pernah diproses, sistem mengembalikan HTTP 200 beserta daftar akun yang sama tanpa memotong saldo ulang.
+
+Check Status
+POST
+Mengecek status order dan mengambil detail akun (email/pass) jika status sudah Success.
+
+Parameter Body
+api_key
+String • Wajib
+Kunci akses API Anda.
+invoice
+String • Wajib
+ID Invoice transaksi.
+Endpoint URL
+POST
+https://premku.com/api/status
+JSON Body
+{
+  "api_key": "YOUR_KEY",
+  "invoice": "2025112307050803VR"
+}
+200 OK
+JSON Response
+{
+  "success": true,
+  "invoice": "2025112307050803VR",
+  "status": "success",
+  "product": "Alight Motion 1 Tahun",
+  "accounts": [
+    {
+      "username": "email@example.com",
+      "password": "pass123"
+    }
+  ]
+}
+List Produk
+POST
+Menampilkan seluruh layanan yang tersedia lengkap dengan harga, deskripsi, stok realtime, dan URL gambar.
+
+Parameter Body
+api_key
+String • Wajib
+Kunci akses API Anda.
+Endpoint URL
+POST
+https://premku.com/api/products
+JSON Body
+{
+  "api_key": "YOUR_KEY"
+}
+200 OK
+JSON Response
+{
+  "success": true,
+  "products": [
+    {
+      "id": 1,
+      "name": "Capcut Pro 1 Bulan",
+      "description": "Fitur premium unlocked.",
+      "price": 10000,
+      "status": "available",
+      "stock": 154,
+      "image": "https://cdn.premku.com/capcut.png"
+    },
+    {
+      "id": 2,
+      "name": "Netflix Private",
+      "price": 35000,
+      "status": "unavailable",
+      "stock": 0
+    }
+  ]
+}
+Cek Stok
+POST
+Mengecek ketersediaan stok produk spesifik secara realtime.
+
+Parameter Body
+api_key
+String • Wajib
+Kunci akses API Anda.
+product_id
+Integer • Wajib
+ID Produk yang ingin dicek.
+Endpoint URL
+POST
+https://premku.com/api/stock
+JSON Body
+{
+  "api_key": "YOUR_KEY",
+  "product_id": 1
+}
+200 OK
+JSON Response
+{
+  "success": true,
+  "product": "Capcut Pro 1 Bulan",
+  "stock": 154
+}
+Callback Webhook
+New
+ASYNC WEBHOOK
+Selain mengembalikan akun secara langsung pada response Create Order, Premku juga akan menembakkan notifikasi POST (Webhook) secara otomatis di background ke Callback URL yang Anda daftarkan di menu Profil Pengguna.
+
+ Keamanan Signature (HMAC-SHA256)
+Setiap request webhook dari Premku menyertakan header X-Premku-Signature. Anda wajib memvalidasi signature ini menggunakan API Secret yang ada di halaman Profil Anda agar endpoint webhook Anda tidak ditembak oleh pihak luar.
+
+Signature = hash_hmac('sha256', rawBody, API_SECRET)
+Aturan Server Penerima Webhook:
+Gunakan metode POST dan baca body dari php://input (raw JSON).
+Berikan response HTTP 200 OK maksimal dalam waktu 4 detik.
+Lihat contoh kode lengkap penerima Webhook untuk PHP dan Node.js pada bagian Contoh PHP & JS di bawah.
+Contoh Payload Webhook yang Dikirim Premku
+POST JSON
+{
+  "event": "order.success",
+  "data": {
+      "invoice": "API-20261015230801-A3159D",
+      "ref_id": "INV-1029384756",
+      "product": "Viu Premium Lifetime",
+      "qty": 1,
+      "price": 9500,
+      "total": 9500,
+      "status": "success",
+      "accounts": [
+          {
+              "username": "user@example.com",
+              "password": "pass123"
+          }
+      ],
+      "balance_after": 130500
+  },
+  "timestamp": 1729023400
+}
+Alight Motion API
+Dokumentasi khusus untuk Tools Generator Alight Motion Premium. Seluruh request ke AM API menggunakan satu endpoint yang sama, dipisahkan oleh parameter action.
+
+Base AM Endpoint URL
+POST
+https://premku.com/api/am
+Buy Bulk
+Generate akun Alight Motion premium secara massal dalam satu request. Maksimal 200 akun per request.
+
+api_key
+String • Wajib
+action
+String • Wajib
+Isi dengan nilai: buy_bulk
+qty
+Integer • Wajib
+Jumlah akun yang di-generate (1-200).
+ref_id
+String • Opsional
+ID Unik untuk Idempotency.
+Request Body
+{
+  "api_key": "YOUR_KEY",
+  "action": "buy_bulk",
+  "qty": 10,
+  "ref_id": "AM-12345"
+}
+Response
+200 OK
+{
+  "success": true,
+  "message": "Berhasil generate 10 akun...",
+  "invoice": "AM-BLK-2026...",
+  "data": [
+    {
+      "email": "am_abcd@am.upi.my.id",
+      "link": "https://generator.email/..."
+    }
+  ]
+}
+Buy Single (Kirim Link)
+Mengirimkan link verifikasi premium ke alamat email spesifik. Setelah ini, panggil endpoint verify_single.
+
+action
+String • Wajib
+Isi dengan nilai: buy_single
+email
+String • Wajib
+Alamat email target.
+Request Body
+{
+  "api_key": "YOUR_KEY",
+  "action": "buy_single",
+  "email": "customer@gmail.com"
+}
+Response
+200 OK
+{
+  "success": true,
+  "message": "Permintaan kirim verifikasi berhasil...",
+  "invoice": "AM-SGL-2026...",
+  "email": "customer@gmail.com"
+}
+Verify Single
+Memverifikasi tautan yang dikirimkan ke email pada tahap buy_single.
+
+action
+String • Wajib
+Isi dengan nilai: verify_single
+invoice
+String • Wajib
+Invoice dari respon `buy_single`.
+email
+String • Wajib
+link
+String • Wajib
+Link lengkap dari email (https://alight.link/...).
+Request Body
+{
+  "api_key": "YOUR_KEY",
+  "action": "verify_single",
+  "invoice": "AM-SGL-2026...",
+  "email": "customer@gmail.com",
+  "link": "https://alight.link/..."
+}
+Cancel Single
+Membatalkan permintaan buy_single yang masih berstatus pending dan mengembalikan saldo secara otomatis.
+
+action
+String • Wajib
+Isi dengan nilai: cancel_single
+invoice
+String • Wajib
+Invoice AM (AM-SGL-...) yang ingin dibatalkan.
+Request Body
+{
+  "api_key": "YOUR_KEY",
+  "action": "cancel_single",
+  "invoice": "AM-SGL-2026..."
+}
+Deposit Saldo
+POST
+Membuat permintaan deposit baru. Respon berisi data QRIS dan nominal transfer.
+
+Parameter Body
+api_key
+String • Wajib
+Kunci akses API Anda.
+amount
+Integer • Wajib
+Jumlah deposit (Contoh: 50000).
+Endpoint URL
+POST
+https://premku.com/api/pay
+JSON Body
+{
+  "api_key": "YOUR_KEY",
+  "amount": 50000
+}
+200 OK
+JSON Response
+{
+  "success": true,
+  "message": "Deposit created successfully.",
+  "data": {
+      "invoice": "ORD592817",
+      "amount_req": 50000,
+      "kode_unik": 123,
+      "total_bayar": 50123,
+      "qr_image": "data:image/png;base64,iVBORw0KGgo...",
+      "qr_raw": "00020101021226590016ID.CO...",
+      "expired_in": "Silakan bayar sebelum expired."
+  }
+}
+Status Deposit
+POST
+Mengecek status pembayaran deposit berdasarkan invoice. QR Code hanya muncul jika status pending.
+
+Parameter Body
+api_key
+String • Wajib
+Kunci akses API Anda.
+invoice
+String • Wajib
+ID Invoice deposit (contoh: ORD...).
+Endpoint URL
+POST
+https://premku.com/api/pay_status
+JSON Body
+{
+  "api_key": "YOUR_KEY",
+  "invoice": "ORD592817"
+}
+200 OK
+JSON Response
+{
+  "success": true,
+  "message": "Transaksi Pending",
+  "data": {
+      "invoice": "ORD592817",
+      "status": "pending",
+      "total_bayar": 50123,
+      "qr_raw": "00020101021226590016ID.CO..."
+  }
+}
+Cancel Deposit
+POST
+Membatalkan permintaan deposit yang masih berstatus pending. Deposit sukses atau expired tidak bisa dibatalkan.
+
+Parameter Body
+api_key
+String • Wajib
+Kunci akses API Anda.
+invoice
+String • Wajib
+ID Invoice deposit (contoh: ORD...).
+Endpoint URL
+POST
+https://premku.com/api/cancel_pay
+JSON Body
+{
+  "api_key": "YOUR_KEY",
+  "invoice": "ORD592817"
+}
+200 OK
+JSON Response
+{
+  "success": true,
+  "message": "Deposit berhasil dibatalkan.",
+  "data": {
+      "invoice": "ORD592817",
+      "status_old": "pending",
+      "status_new": "canceled"
+  }
+}
+Kode Error
+API Key / IP Invalid
+Kunci API salah, tidak ditemukan, atau IP server Anda tidak terdaftar di Whitelist.
+Saldo Kurang
+Saldo akun tidak mencukupi untuk order.
+Stok Habis
+Produk sedang tidak tersedia.
+Action Invalid
+Permintaan tidak valid (misal: cancel order sukses).
+RESPONSE ERROR EXAMPLE
+{
+  "success": false,
+  "message": "Saldo tidak mencukupi."
+}
+Contoh Kode Integrasi (PHP & Node.js)
+Contoh lengkap cara melakukan Request Order Instan (`ref_id`) serta cara membuat Endpoint Penerima Webhook Callback di PHP maupun JavaScript (Node.js).
+
+1. order_request.php (Tembak Order & AM via PHP)
+<?php
+// Fungsi Helper Request ke API Premku
+function api_request($endpoint, $data) {$url = "https://premku.com/api/" . $endpoint;
+    $ch = curl_init($url);
+    $payload = json_encode($data);
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => $payload,
+        CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 15
+    ]);
+    $result = curl_exec($ch);
+    curl_close($ch);
+    return json_decode($result, true);
+}
+
+$apiKey = "API_KEY_ANDA_DISINI";
+
+// A. Contoh Order Produk Instan (Wajib isi ref_id unik dari sistem Anda)
+$order = api_request('order', [
+    'api_key'    => $apiKey,
+    'product_id' => 8,
+    'qty'        => 1,
+    'ref_id'     => 'TRX-' . time() . rand(100, 999)
+]);
+
+if (!empty($order['success'])) {
+    echo "Order Sukses! Invoice: " . $order['data']['invoice'] . "\n";
+    foreach ($order['data']['accounts'] as $acc) {
+        echo "User: {$acc['username']} \vert{} Pass: {$acc['password']}\n";
+    }
+} else {
+    echo "Gagal: " . ($order['message'] ?? 'Unknown error');
+}
+
+// B. Contoh AM Buy Bulk
+$am_bulk = api_request('am', [
+    'api_key' => $apiKey,
+    'action'  => 'buy_bulk',
+    'qty'     => 10,
+    'ref_id'  => 'AM-' . time()
+]);
+?>
+2. webhook_receiver.php (Tangkap Callback Webhook di PHP)
+<?php
+// Pasang URL file ini di kolom Callback URL pada halaman Profil Premku
+header('Content-Type: application/json');
+
+// 1. Ambil Raw Payload & Header Signature dari Premku
+$rawPayload = file_get_contents('php://input');
+$signature  =$_SERVER['HTTP_X_PREMKU_SIGNATURE'] ?? '';
+
+// 2. Verifikasi Keamanan HMAC-SHA256 menggunakan API Secret Anda
+$apiSecret   = 'ISI_API_SECRET_DARI_PROFIL_PREMKU_ANDA';
+$expectedSig = hash_hmac('sha256', $rawPayload,$apiSecret);
+
+if (empty($signature) || !hash_equals($expectedSig,$signature)) {
+    http_response_code(403);
+    exit(json_encode(['status' => false, 'message' => 'Invalid Signature']));
+}
+
+// 3. Decode JSON dan Ambil Data Akun
+$body = json_decode($rawPayload, true);
+
+if (($body['event'] ?? '') === 'order.success') {
+    $data     =$body['data'];
+    $invoice  =$data['invoice'];
+    $ref_id   =$data['ref_id'];   // ID transaksi di database Anda
+    $accounts =$data['accounts']; // Array berisi ['username' => '...', 'password' => '...']
+
+    // TODO: Update status transaksi di DB Anda berdasarkan $ref_id (Cek Idempotency)
+    // Contoh simpan log untuk testing:
+    file_put_contents('webhook_log.txt', date('Y-m-d H:i:s') . " | $ref_id \vert{} " . json_encode($accounts) . "\n", FILE_APPEND);
+}
+
+// 4. Wajib balas HTTP 200 OK agar Premku mencatat callback 'sent'
+http_response_code(200);
+echo json_encode(['status' => true, 'message' => 'Webhook received']);
+?>
+3. order.js (Request Order di Node.js)
+const axios = require('axios');
+
+async function orderPremku() {
+  try {
+    const res = await axios.post('https://premku.com/api/order', {
+      api_key: 'API_KEY_ANDA',
+      product_id: 8,
+      qty: 1,
+      ref_id: 'BOT-' + Date.now()
+    });
+
+    if (res.data.success) {
+      console.log('Invoice:', res.data.data.invoice);
+      console.log('Akun:', res.data.data.accounts);
+    }
+  } catch (err) {
+    console.error('Error:', err.response?.data || err.message);
+  }
+}
+
+orderPremku();
+4. webhook.js (Tangkap Webhook di Express JS)
+const express = require('express');
+const crypto  = require('crypto');
+const app     = express();
+
+const API_SECRET = 'API_SECRET_DARI_PROFIL_ANDA';
+
+// Gunakan express.raw agar body bisa di-hash persis
+app.post('/webhook-premku', express.raw({ type: 'application/json' }), (req, res) => {
+  const signature = req.headers['x-premku-signature'] || '';
+  const rawBody   = req.body.toString('utf8');
+
+  const expectedSig = crypto
+    .createHmac('sha256', API_SECRET)
+    .update(rawBody)
+    .digest('hex');
+
+  if (signature !== expectedSig) {
+    return res.status(403).json({ error: 'Invalid signature' });
+  }
+
+  const payload = JSON.parse(rawBody);
+  if (payload.event === 'order.success') {
+    const { ref_id, accounts } = payload.data;
+    console.log(`Order ${ref_id} sukses! Akun:`, accounts);
+    // Kirim akun ke buyer via Bot WA / Telegram Anda
+  }
+
+  res.status(200).json({ received: true });
+});
+
+app.listen(3000, () => console.log('Webhook listening on port 3000'));

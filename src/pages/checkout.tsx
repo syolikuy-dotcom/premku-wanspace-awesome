@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import Layout from '@/components/Layout';
@@ -19,6 +19,7 @@ export default function Checkout(props: CheckoutProps) {
   const [method, setMethod] = useState('qris');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  useEffect(() => { setQty(props.qty); setErr(''); }, [props.product.id, props.qty]);
   const total = p.price * qty;
   const short = user.balance < total;
 

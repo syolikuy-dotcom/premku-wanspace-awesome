@@ -91,7 +91,7 @@ export class Gate {
     if (this.timer) return;
     while (this.queue.length && this.active < this.max) {
       const wait = this.lastStart + this.gapMs - Date.now();
-      if (wait > 0) { this.timer = setTimeout(() => { this.timer = null; this.pump(); }, wait); this.timer.unref(); return; }
+      if (wait > 0) { this.timer = setTimeout(() => { this.timer = null; this.pump(); }, wait); return; }
       this.active += 1; this.lastStart = Date.now();
       (this.queue.shift() as () => void)();
     }
