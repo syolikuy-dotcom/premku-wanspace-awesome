@@ -13,6 +13,7 @@ module.exports = (phase) => ({
   ...(process.env.VERCEL ? {} : { output: 'standalone' }),
   reactStrictMode: true,
   poweredByHeader: false,
+  devIndicators: false,
   compress: true,
   productionBrowserSourceMaps: false,
   eslint: { ignoreDuringBuilds: true },

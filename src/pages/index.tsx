@@ -1,4 +1,6 @@
+import { useRef } from 'react';
 import Link from 'next/link';
+import { motion, useScroll, useSpring, useTransform } from 'framer-motion';
 import Layout from '@/components/Layout';
 import Icon from '@/components/Icon';
 import { ProductGrid } from '@/components/ProductCard';
@@ -24,6 +26,7 @@ const FAQ = [
 ];
 
 const FMT = new Intl.NumberFormat('id-ID');
+const EASE = [0.16, 1, 0.3, 1] as const;
 const CAT_CHIPS: [IconName, string][] = [
   ['layers', 'c-blue'],
   ['bolt', 'c-green'],
@@ -34,6 +37,15 @@ const CAT_CHIPS: [IconName, string][] = [
 
 export default function Home(props: HomeProps) {
   const { site, stats, popular, categories = [], user } = props;
+  const heroRef = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ['start start', 'end start'],
+  });
+  const smoothProgress = useSpring(scrollYProgress, { stiffness: 140, damping: 24, mass: 0.35 });
+  const bentoY = useTransform(smoothProgress, [0, 1], [0, -24]);
+  const pairY = useTransform(smoothProgress, [0, 1], [0, -10]);
+
   const cards: [IconName, string, string, number, string][] = [
     ['bag', 'c-green', 'Produk terjual', stats.sold, 'dari semua pesanan sukses'],
     ['receipt', 'c-blue', 'Transaksi sukses', stats.trx, 'selesai dan terkirim'],
@@ -51,7 +63,7 @@ export default function Home(props: HomeProps) {
       ld={[organizationLd(site), websiteLd(site), faqLd(FAQ as [string, string][])]}
     >
       <div className="wrap">
-        <section aria-label="Pengenalan toko">
+        <section ref={heroRef} style={{ position: 'relative' }} aria-label="Pengenalan toko">
           <div className="hero-split">
             <div className="hero-copy">
               <span className="kicker">Pengiriman otomatis 24/7</span>
@@ -64,9 +76,6 @@ export default function Home(props: HomeProps) {
               <form className="searchbar" action="/products" method="get" role="search">
                 <Icon n="search" size={18} />
                 <input name="q" placeholder="Cari produk, misalnya Spotify atau Canva" maxLength={60} aria-label="Cari produk" />
-                <button className="btn btn-primary btn-sm" type="submit">
-                  Cari
-                </button>
               </form>
               <div className="hero-actions">
                 <Link href="/products" className="btn btn-primary">
@@ -91,8 +100,12 @@ export default function Home(props: HomeProps) {
               </div>
             </div>
 
-            <div className="hero-bento">
-              <div className="bento-pass">
+            <motion.div className="hero-bento" style={{ y: bentoY }}>
+              <motion.div
+                className="bento-pass"
+                whileHover={{ y: -3 }}
+                transition={{ duration: 0.2, ease: EASE }}
+              >
                 <div className="bento-pass-top">
                   <span>{site.name} Instant Pass</span>
                   <Icon n="bolt" size={20} />
@@ -101,20 +114,34 @@ export default function Home(props: HomeProps) {
                   <h2>Otomatis dalam hitungan detik</h2>
                   <p>Bayar sekali, detail akun langsung muncul di layar dan siap unduh format .txt.</p>
                 </div>
-              </div>
-              <div className="bento-pair">
-                <Link href="/am" className="bento-tile violet" style={{ textDecoration: 'none' }}>
-                  <span className="bt-label">Tools kreator</span>
-                  <span className="bt-val">Alight Motion</span>
-                  <span className="bt-sub">Order eceran &amp; bulk gen →</span>
-                </Link>
-                <Link href="/products" className="bento-tile" style={{ textDecoration: 'none' }}>
-                  <span className="bt-label">Katalog aktif</span>
-                  <span className="bt-val">{FMT.format(popular.length)}+ Item</span>
-                  <span className="bt-sub">Stok &amp; harga real-time →</span>
-                </Link>
-              </div>
-            </div>
+              </motion.div>
+              <motion.div className="bento-pair" style={{ y: pairY }}>
+                <motion.div whileHover={{ y: -3 }} whileTap={{ scale: 0.985 }} style={{ minWidth: 0, height: '100%' }}>
+                  <Link href="/am" className="bento-tile violet" style={{ textDecoration: 'none', height: '100%' }}>
+                    <div className="bt-head">
+                      <span className="bt-label">Tools kreator</span>
+                      <span className="bt-ic" aria-hidden="true">
+                        <Icon n="layers" size={16} />
+                      </span>
+                    </div>
+                    <span className="bt-val">Alight Motion</span>
+                    <span className="bt-sub">Order eceran &amp; bulk gen →</span>
+                  </Link>
+                </motion.div>
+                <motion.div whileHover={{ y: -3 }} whileTap={{ scale: 0.985 }} style={{ minWidth: 0, height: '100%' }}>
+                  <Link href="/products" className="bento-tile" style={{ textDecoration: 'none', height: '100%' }}>
+                    <div className="bt-head">
+                      <span className="bt-label">Katalog aktif</span>
+                      <span className="chip c-green" aria-hidden="true" style={{ width: 32, height: 32, borderRadius: 10 }}>
+                        <Icon n="grid" size={15} />
+                      </span>
+                    </div>
+                    <span className="bt-val">{FMT.format(popular.length)}+ Item</span>
+                    <span className="bt-sub">Stok &amp; harga real-time →</span>
+                  </Link>
+                </motion.div>
+              </motion.div>
+            </motion.div>
           </div>
 
           {site.notice ? <div className="notice">{site.notice}</div> : null}
@@ -125,26 +152,55 @@ export default function Home(props: HomeProps) {
             {topCats.map((cat, idx) => {
               const [ic, color] = CAT_CHIPS[idx % CAT_CHIPS.length];
               return (
-                <Link key={cat} href={`/products?category=${encodeURIComponent(cat)}`} className="cat-tile">
-                  <span className={`chip ${color}`}>
-                    <Icon n={ic} />
-                  </span>
-                  <b>{cat}</b>
-                </Link>
+                <motion.div
+                  key={cat}
+                  initial={{ opacity: 0, y: 12 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.08 }}
+                  transition={{ duration: 0.28, delay: idx * 0.04, ease: EASE }}
+                  whileHover={{ y: -3 }}
+                  whileTap={{ scale: 0.97 }}
+                  style={{ minWidth: 0, height: '100%' }}
+                >
+                  <Link href={`/products?category=${encodeURIComponent(cat)}`} className="cat-tile">
+                    <span className={`chip ${color}`}>
+                      <Icon n={ic} />
+                    </span>
+                    <b>{cat}</b>
+                  </Link>
+                </motion.div>
               );
             })}
-            <Link href="/products" className="cat-tile">
-              <span className="chip c-dark">
-                <Icon n="grid" />
-              </span>
-              <b>Semua</b>
-            </Link>
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.08 }}
+              transition={{ duration: 0.28, delay: topCats.length * 0.04, ease: EASE }}
+              whileHover={{ y: -3 }}
+              whileTap={{ scale: 0.97 }}
+              style={{ minWidth: 0, height: '100%' }}
+            >
+              <Link href="/products" className="cat-tile">
+                <span className="chip c-dark">
+                  <Icon n="grid" />
+                </span>
+                <b>Semua</b>
+              </Link>
+            </motion.div>
           </div>
         )}
 
         <div className="strip">
-          {cards.map(([ic, c, l, v, s]) => (
-            <div className="card stat" key={l}>
+          {cards.map(([ic, c, l, v, s], idx) => (
+            <motion.div
+              className="card stat"
+              key={l}
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.08 }}
+              transition={{ duration: 0.3, delay: idx * 0.05, ease: EASE }}
+              whileHover={{ y: -3 }}
+            >
               <div className="lab">
                 <span className={`chip ${c}`}>
                   <Icon n={ic} />
@@ -153,7 +209,7 @@ export default function Home(props: HomeProps) {
               </div>
               <div className="v">{FMT.format(v)}</div>
               <div className="s">{s}</div>
-            </div>
+            </motion.div>
           ))}
         </div>
 
@@ -184,12 +240,19 @@ export default function Home(props: HomeProps) {
             </div>
           </div>
           <ol className="steps">
-            {STEPS.map(([num, t, d]) => (
-              <li key={t}>
+            {STEPS.map(([num, t, d], idx) => (
+              <motion.li
+                key={t}
+                initial={{ opacity: 0, y: 14 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.08 }}
+                transition={{ duration: 0.3, delay: idx * 0.06, ease: EASE }}
+                whileHover={{ y: -3 }}
+              >
                 <span className="step-num">{num}</span>
                 <h3>{t}</h3>
                 <p>{d}</p>
-              </li>
+              </motion.li>
             ))}
           </ol>
         </section>
@@ -204,23 +267,35 @@ export default function Home(props: HomeProps) {
               <p className="sub">Informasi penting seputar pengiriman dan pembayaran.</p>
             </div>
           </div>
-          {FAQ.map(([q, a]) => (
-            <details key={q}>
+          {FAQ.map(([q, a], idx) => (
+            <motion.details
+              key={q}
+              initial={{ opacity: 0, y: 10 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.08 }}
+              transition={{ duration: 0.26, delay: idx * 0.04, ease: EASE }}
+            >
               <summary>{q}</summary>
               <p>{a}</p>
-            </details>
+            </motion.details>
           ))}
         </section>
 
         {!user && (
           <section className="sec">
-            <div className="cta-band">
+            <motion.div
+              className="cta-band"
+              initial={{ opacity: 0, y: 16, scale: 0.985 }}
+              whileInView={{ opacity: 1, y: 0, scale: 1 }}
+              viewport={{ once: true, amount: 0.12 }}
+              transition={{ duration: 0.36, ease: EASE }}
+            >
               <h2>Siap mulai belanja lebih praktis?</h2>
               <p>Buat akun gratis dalam hitungan detik dan nikmati checkout instan dengan QRIS maupun saldo.</p>
               <Link href="/register" className="btn btn-lg">
                 Daftar gratis <Icon n="arrow" size={17} />
               </Link>
-            </div>
+            </motion.div>
           </section>
         )}
       </div>

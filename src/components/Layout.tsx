@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/compat/router';
+import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import Icon from './Icon';
 import { UserIcon } from './Avatar';
 import type { IconName } from './Icon';
@@ -75,6 +76,11 @@ const ADMIN: NavItem[] = [
   { href: '/admin/settings', label: 'Pengaturan', icon: 'settings' },
 ];
 
+let hasClientNavigated = false;
+
+const SPRING_PILL = { type: 'spring' as const, stiffness: 480, damping: 34, mass: 0.78 };
+const PAGE_EASE = [0.16, 1, 0.3, 1] as const;
+
 const Logo = ({ site, cls = '' }: { site: SiteInfo; cls?: string }) => (
   <span className={`logo ${cls}`}>{site.logo ? <img src={site.logo} alt="" /> : site.name.slice(0, 1)}</span>
 );
@@ -145,7 +151,10 @@ export default function Layout({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
   const isApp = shell === 'app' && user;
+  const pathname = router?.pathname || '';
+  const activePath = pendingHref || pathname;
 
   useEffect(() => {
     document.body.classList.toggle('nav-open', open);
@@ -191,14 +200,77 @@ export default function Layout({
     const esc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
-    const close = () => setOpen(false);
-    if (events) events.on('routeChangeStart', close);
+    const onStart = (url: string) => {
+      hasClientNavigated = true;
+      setOpen(false);
+      const targetPath = url.split('?')[0] || '/';
+      setPendingHref(targetPath);
+    };
+    const onDone = () => setPendingHref(null);
+
+    if (events) {
+      events.on('routeChangeStart', onStart);
+      events.on('routeChangeComplete', onDone);
+      events.on('routeChangeError', onDone);
+    }
     window.addEventListener('keydown', esc);
     return () => {
-      if (events) events.off('routeChangeStart', close);
+      if (events) {
+        events.off('routeChangeStart', onStart);
+        events.off('routeChangeComplete', onDone);
+        events.off('routeChangeError', onDone);
+      }
       window.removeEventListener('keydown', esc);
     };
   }, [router]);
+
+  const dockItems: NavItem[] = isApp
+    ? [
+        { href: '/dashboard', label: 'Home', icon: 'home' },
+        { href: '/products', label: 'Belanja', icon: 'grid' },
+        { href: '/am', label: 'AM', icon: 'cart' },
+        { href: '/orders', label: 'Pesanan', icon: 'bag' },
+        { href: '/deposit', label: 'Deposit', icon: 'wallet' },
+      ]
+    : [
+        { href: '/', label: 'Beranda', icon: 'home' },
+        { href: '/products', label: 'Katalog', icon: 'grid' },
+        { href: '/am', label: 'AM', icon: 'cart' },
+        { href: user ? '/dashboard' : '/login', label: user ? 'Akun' : 'Masuk', icon: 'user' },
+      ];
+
+  // Proactive idle prefetch of tabbar & primary nav routes for snappy navigation
+  useEffect(() => {
+    if (!router || typeof router.prefetch !== 'function') return undefined;
+    const timer = window.setTimeout(() => {
+      const urls = new Set<string>([
+        ...dockItems.map((d) => d.href),
+        ...BASE.map((b) => b.href),
+        ...(user ? MEMBER.map((m) => m.href) : []),
+      ]);
+      urls.forEach((href) => {
+        if (href !== pathname) {
+          Promise.resolve(router.prefetch(href)).catch(() => {});
+        }
+      });
+    }, 150);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, Boolean(user), Boolean(isApp)]);
+
+  const warmRoute = (href: string) => {
+    if (router && typeof router.prefetch === 'function' && href !== pathname) {
+      Promise.resolve(router.prefetch(href)).catch(() => {});
+    }
+  };
+
+  const primeNav = (href: string) => {
+    warmRoute(href);
+    if (href !== pathname) {
+      hasClientNavigated = true;
+      setPendingHref(href);
+    }
+  };
 
   const logout = async () => {
     if (busy) return;
@@ -211,9 +283,8 @@ export default function Layout({
     window.location.assign('/');
   };
 
-  const pathname = router?.pathname || '';
   const on = (href: string): boolean =>
-    href === '/' ? pathname === '/' : href === '/admin' ? pathname === '/admin' : pathname === href || pathname.startsWith(`${href}/`);
+    href === '/' ? activePath === '/' : href === '/admin' ? activePath === '/admin' : activePath === href || activePath.startsWith(`${href}/`);
   const origin = originOf(site);
   const path = canonical || cleanPath(router?.asPath || '/');
   const url = origin ? `${origin}${path}` : '';
@@ -224,26 +295,24 @@ export default function Layout({
   const image = absolute(origin, ogImage) || (origin ? `${origin}/icon-512.png` : '/icon-512.png');
   const robots = indexable ? ROBOTS_INDEX : follow ? 'noindex,follow' : ROBOTS_NOINDEX;
   const lds = ld ? ([] as Json[]).concat(ld) : [];
-  const navLink = (l: NavItem) => (
-    <Link key={l.href} href={l.href} className={cn('nl', on(l.href) && 'on')}>
-      <Icon n={l.icon} size={18} />
-      {l.label}
-    </Link>
-  );
 
-  const dockItems: NavItem[] = isApp
-    ? [
-        { href: '/dashboard', label: 'Home', icon: 'home' },
-        { href: '/products', label: 'Belanja', icon: 'grid' },
-        { href: '/orders', label: 'Pesanan', icon: 'bag' },
-        { href: '/deposit', label: 'Deposit', icon: 'wallet' },
-      ]
-    : [
-        { href: '/', label: 'Beranda', icon: 'home' },
-        { href: '/products', label: 'Katalog', icon: 'grid' },
-        { href: '/am', label: 'AM', icon: 'cart' },
-        { href: user ? '/dashboard' : '/login', label: user ? 'Akun' : 'Masuk', icon: 'user' },
-      ];
+  const navLink = (l: NavItem) => {
+    const active = on(l.href);
+    return (
+      <Link
+        key={l.href}
+        href={l.href}
+        className={cn('nl', active && 'on')}
+        onPointerEnter={() => warmRoute(l.href)}
+        onFocus={() => warmRoute(l.href)}
+        onClick={() => primeNav(l.href)}
+      >
+        {active && <motion.span layoutId="side-nav-pill" className="nl-pill" transition={SPRING_PILL} />}
+        <Icon n={l.icon} size={18} />
+        <span>{l.label}</span>
+      </Link>
+    );
+  };
 
   const drawer = (
     <>
@@ -255,24 +324,26 @@ export default function Layout({
             <Icon n="x" />
           </button>
         </div>
-        <nav>
-          {user ? (
-            <>
-              <div className="nsep first">Menu pelanggan</div>
-              {MEMBER.map(navLink)}
-              <div className="nsep">Lainnya</div>
-              {MEMBER_MORE.map(navLink)}
-            </>
-          ) : (
-            BASE.map(navLink)
-          )}
-          {user && user.role === 'admin' && (
-            <>
-              <div className="nsep">Admin</div>
-              {ADMIN.map(navLink)}
-            </>
-          )}
-        </nav>
+        <LayoutGroup id="side-nav">
+          <nav>
+            {user ? (
+              <>
+                <div className="nsep first">Menu pelanggan</div>
+                {MEMBER.map(navLink)}
+                <div className="nsep">Lainnya</div>
+                {MEMBER_MORE.map(navLink)}
+              </>
+            ) : (
+              BASE.map(navLink)
+            )}
+            {user && user.role === 'admin' && (
+              <>
+                <div className="nsep">Admin</div>
+                {ADMIN.map(navLink)}
+              </>
+            )}
+          </nav>
+        </LayoutGroup>
         <div className="who">
           {user ? (
             <>
@@ -300,15 +371,57 @@ export default function Layout({
 
   const mobileDock = (
     <div className="mobile-dock-wrap">
-      <nav className="mobile-dock" aria-label="Navigasi cepat">
-        {dockItems.map((item) => (
-          <Link key={item.href} href={item.href} className={cn('dock-item', on(item.href) && 'on')} aria-label={item.label} title={item.label}>
-            <Icon n={item.icon} size={18} />
-            <span>{item.label}</span>
-          </Link>
-        ))}
-      </nav>
+      <LayoutGroup id="mobile-dock">
+        <nav className="mobile-dock" aria-label="Navigasi cepat">
+          {dockItems.map((item) => {
+            const active = on(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn('dock-item', active && 'on')}
+                aria-label={item.label}
+                title={item.label}
+                onPointerEnter={() => warmRoute(item.href)}
+                onTouchStart={() => warmRoute(item.href)}
+                onFocus={() => warmRoute(item.href)}
+                onClick={() => primeNav(item.href)}
+              >
+                {active && <motion.span layoutId="dock-pill" className="dock-pill" transition={SPRING_PILL} />}
+                <Icon n={item.icon} size={18} />
+                <AnimatePresence initial={false}>
+                  {active ? (
+                    <motion.span
+                      key={item.href}
+                      className="dock-lbl"
+                      initial={{ opacity: 0, maxWidth: 0 }}
+                      animate={{ opacity: 1, maxWidth: 90 }}
+                      exit={{ opacity: 0, maxWidth: 0 }}
+                      transition={{ duration: 0.18, ease: PAGE_EASE }}
+                    >
+                      {item.label}
+                    </motion.span>
+                  ) : null}
+                </AnimatePresence>
+              </Link>
+            );
+          })}
+        </nav>
+      </LayoutGroup>
     </div>
+  );
+
+  const animatedMain = (cls?: string) => (
+    <main id="main" tabIndex={-1} className={cls}>
+      <motion.div
+        key={pathname}
+        initial={hasClientNavigated ? { opacity: 0, y: 10 } : false}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.26, ease: PAGE_EASE }}
+      >
+        {children}
+      </motion.div>
+    </main>
   );
 
   return (
@@ -379,9 +492,7 @@ export default function Layout({
               <UserIcon size={18} />
             </Link>
           </div>
-          <main id="main" tabIndex={-1} className="page">
-            {children}
-          </main>
+          {animatedMain('page')}
           <Footer site={site} />
           {mobileDock}
         </div>
@@ -390,13 +501,26 @@ export default function Layout({
           <header className="top">
             <div className="wrap top-in">
               <Brand site={site} />
-              <nav className="top-nav">
-                {BASE.map((l) => (
-                  <Link key={l.href} href={l.href} className={cn(on(l.href) && 'on')}>
-                    {l.label}
-                  </Link>
-                ))}
-              </nav>
+              <LayoutGroup id="top-nav">
+                <nav className="top-nav">
+                  {BASE.map((l) => {
+                    const active = on(l.href);
+                    return (
+                      <Link
+                        key={l.href}
+                        href={l.href}
+                        className={cn(active && 'on')}
+                        onPointerEnter={() => warmRoute(l.href)}
+                        onFocus={() => warmRoute(l.href)}
+                        onClick={() => primeNav(l.href)}
+                      >
+                        {l.label}
+                        {active && <motion.span layoutId="top-nav-bar" className="top-nav-bar" transition={SPRING_PILL} />}
+                      </Link>
+                    );
+                  })}
+                </nav>
+              </LayoutGroup>
               <div className="top-act">
                 {user ? (
                   <>
@@ -423,9 +547,7 @@ export default function Layout({
               </button>
             </div>
           </header>
-          <main id="main" tabIndex={-1}>
-            {children}
-          </main>
+          {animatedMain()}
           <Footer site={site} />
           {mobileDock}
         </>
