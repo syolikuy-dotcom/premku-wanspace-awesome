@@ -49,21 +49,62 @@ export default function AdminOrders(props: AdminOrdersProps) {
       <div className="card">
         <div className="tw">
           <table className="t">
-            <thead><tr><th>Pesanan</th><th>Pembeli</th><th>Total</th><th>Metode</th><th>Status</th><th>Aksi</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Pesanan</th>
+                <th>Pembeli</th>
+                <th>Total</th>
+                <th>Metode</th>
+                <th>Status</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
             <tbody>
               {rows.map((o) => (
                 <tr key={o.order_no}>
-                  <td>{o.order_no}<br /><small className="muted">{o.product_name} × {o.qty} · {dateTime(o.created_at)}</small>{o.fail_reason ? <><br /><small className="pre">{o.fail_reason}</small></> : null}</td>
+                  <td>
+                    <span className="mono">{o.order_no}</span>
+                    <br />
+                    <small className="muted">
+                      {o.product_name} × {o.qty} · {dateTime(o.created_at)}
+                    </small>
+                    {o.fail_reason ? (
+                      <>
+                        <br />
+                        <small className="pre">{o.fail_reason}</small>
+                      </>
+                    ) : null}
+                  </td>
                   <td>@{o.username}</td>
-                  <td>{rupiah(o.total)}</td>
+                  <td className="num">{rupiah(o.total)}</td>
                   <td>{o.pay_method}</td>
-                  <td><Badge status={o.status} />{o.refunded ? <><br /><small className="muted">refund</small></> : null}</td>
+                  <td>
+                    <Badge status={o.status} />
+                    {o.refunded ? (
+                      <>
+                        <br />
+                        <small className="muted">refund</small>
+                      </>
+                    ) : null}
+                  </td>
                   <td>
                     <div className="grid-actions">
                       {['paid', 'processing'].includes(o.status) && (
                         <>
-                          <ConfirmButton label="Coba lagi" confirmLabel="Kirim ulang?" className="btn btn-primary btn-sm" confirmClassName="btn btn-primary btn-sm" disabled={!!busy} onConfirm={() => act(o.order_no, 'retry', `Pesanan ${o.order_no} dicoba kirim ulang.`)} />
-                          <ConfirmButton label="Refund" confirmLabel="Ya, refund" disabled={!!busy} onConfirm={() => act(o.order_no, 'refund', `Pesanan ${o.order_no} di-refund ke saldo pembeli.`)} />
+                          <ConfirmButton
+                            label="Coba lagi"
+                            confirmLabel="Kirim ulang?"
+                            className="btn btn-primary btn-sm"
+                            confirmClassName="btn btn-primary btn-sm"
+                            disabled={!!busy}
+                            onConfirm={() => act(o.order_no, 'retry', `Pesanan ${o.order_no} dicoba kirim ulang.`)}
+                          />
+                          <ConfirmButton
+                            label="Refund"
+                            confirmLabel="Ya, refund"
+                            disabled={!!busy}
+                            onConfirm={() => act(o.order_no, 'refund', `Pesanan ${o.order_no} di-refund ke saldo pembeli.`)}
+                          />
                         </>
                       )}
                     </div>

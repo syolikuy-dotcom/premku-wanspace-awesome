@@ -67,17 +67,38 @@ function Row({ p }: { p: AdminProductRow }) {
   return (
     <details className="manage icard">
       <summary>
-        <b>{p.name}</b>&nbsp;
-        <span className="muted">· {rupiah(p.price)} · stok {p.stock} · modal {rupiah(p.cost)}{p.active ? '' : ' · nonaktif'}</span>
+        <span>
+          <b>{p.name}</b>{' '}
+          <span className="muted small">
+            · {rupiah(p.price)} · stok {p.stock} · modal {rupiah(p.cost)}
+            {p.active ? '' : ' · nonaktif'}
+          </span>
+        </span>
+        <Icon n="chevron" size={16} />
       </summary>
       <form className="inner" onSubmit={save}>
         {m && <Alert kind={m.k}>{m.t}</Alert>}
         <div className="fgrid">
-          <Field id={`n${p.id}`} label="Nama"><input className="input" id={`n${p.id}`} value={f.name} onChange={set('name')} maxLength={160} required /></Field>
-          <Field id={`c${p.id}`} label="Kategori"><input className="input" id={`c${p.id}`} value={f.category} onChange={set('category')} maxLength={60} required /></Field>
-          <Field id={`p${p.id}`} label="Harga jual (Rp)"><input className="input" id={`p${p.id}`} inputMode="numeric" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value.replace(/\D/g, '') })} required /></Field>
+          <Field id={`n${p.id}`} label="Nama">
+            <input className="input" id={`n${p.id}`} value={f.name} onChange={set('name')} maxLength={160} required />
+          </Field>
+          <Field id={`c${p.id}`} label="Kategori">
+            <input className="input" id={`c${p.id}`} value={f.category} onChange={set('category')} maxLength={60} required />
+          </Field>
+          <Field id={`p${p.id}`} label="Harga jual (Rp)">
+            <input
+              className="input"
+              id={`p${p.id}`}
+              inputMode="numeric"
+              value={f.price}
+              onChange={(e) => setF({ ...f, price: e.target.value.replace(/\D/g, '') })}
+              required
+            />
+          </Field>
         </div>
-        <Field id={`d${p.id}`} label="Deskripsi"><textarea className="textarea prose" id={`d${p.id}`} value={f.description} onChange={set('description')} maxLength={2000} /></Field>
+        <Field id={`d${p.id}`} label="Deskripsi">
+          <textarea className="textarea prose" id={`d${p.id}`} value={f.description} onChange={set('description')} maxLength={2000} />
+        </Field>
         <Field id={`i${p.id}`} label="URL gambar" hint="HTTPS dari host yang diizinkan atau unggah lewat tombol di bawah.">
           <input className="input" id={`i${p.id}`} value={f.image_url} onChange={set('image_url')} maxLength={500} />
         </Field>
@@ -89,14 +110,23 @@ function Row({ p }: { p: AdminProductRow }) {
             <b>Gambar produk</b>
             <p className="hint">PNG, JPG, atau WebP maksimal 2 MB.</p>
             <label className="btn btn-line btn-sm">
-              <Icon n="upload" size={16} />{uploading ? 'Mengunggah…' : 'Pilih gambar'}
+              <Icon n="upload" size={16} />
+              {uploading ? 'Mengunggah…' : 'Pilih gambar'}
               <input type="file" accept="image/png,image/jpeg,image/webp" onChange={pick} disabled={uploading} />
             </label>
           </div>
         </div>
-        <label className="chk"><input type="checkbox" checked={f.active} onChange={set('active')} />Aktif (tampil di toko)</label>
-        <label className="chk"><input type="checkbox" checked={f.price_locked} onChange={set('price_locked')} />Kunci harga (tidak ikut hitung ulang markup)</label>
-        <button className="btn btn-primary btn-sm" disabled={busy || uploading}>{busy ? 'Menyimpan…' : 'Simpan'}</button>
+        <label className="chk">
+          <input type="checkbox" checked={f.active} onChange={set('active')} />
+          Aktif (tampil di toko)
+        </label>
+        <label className="chk">
+          <input type="checkbox" checked={f.price_locked} onChange={set('price_locked')} />
+          Kunci harga (tidak ikut hitung ulang markup)
+        </label>
+        <button className="btn btn-primary btn-sm" disabled={busy || uploading}>
+          {busy ? 'Menyimpan…' : 'Simpan perubahan'}
+        </button>
       </form>
     </details>
   );
@@ -129,11 +159,12 @@ export default function AdminProducts(props: AdminProductsProps) {
       {m && <Alert kind={m.k}>{m.t}</Alert>}
       <div className="tools">
         <form action="/admin/products" method="get" className="tools-search">
-          <input className="input" name="q" defaultValue={q} placeholder="Cari produk" maxLength={60} aria-label="Cari produk" />
+          <input className="input" name="q" defaultValue={q} placeholder="Cari produk..." maxLength={60} aria-label="Cari produk" />
           <button className="btn btn-line">Cari</button>
         </form>
         <button className="btn btn-primary" disabled={!!busy} onClick={() => act('s', '/api/admin/sync', (o) => `Sinkron selesai: ${o.count} produk.`)}>
-          <Icon n="refresh" size={16} />{busy === 's' ? 'Menyinkron…' : 'Sinkron dari Premku'}
+          <Icon n="refresh" size={16} />
+          {busy === 's' ? 'Menyinkron…' : 'Sinkron dari Premku'}
         </button>
         <ConfirmButton
           label="Hitung ulang harga"

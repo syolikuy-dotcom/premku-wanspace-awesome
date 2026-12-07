@@ -14,24 +14,71 @@ export const getServerSideProps = ssr('depositView');
 
 export default function DepositView(props: DepositViewProps) {
   const [d, setD] = useState(props.deposit);
-  const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
-  useEffect(() => { setD(props.deposit); setErr(''); }, [props.deposit]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    setD(props.deposit);
+    setErr('');
+  }, [props.deposit]);
   usePoll(d.status === 'pending', `/api/deposits/${d.depositNo}`, setD, props.deposit);
-  const check = async () => { setBusy(true); setErr(''); try { setD(await api(`/api/deposits/${d.depositNo}?force=1`, { method: 'GET' })); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
-  const cancel = async () => {
-    setBusy(true); setErr('');
-    try { setD(await api(`/api/deposits/${d.depositNo}/cancel`)); } catch (e) { setErr(e.message); } finally { setBusy(false); }
+
+  const check = async () => {
+    setBusy(true);
+    setErr('');
+    try {
+      setD(await api(`/api/deposits/${d.depositNo}?force=1`, { method: 'GET' }));
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
   };
+  const cancel = async () => {
+    setBusy(true);
+    setErr('');
+    try {
+      setD(await api(`/api/deposits/${d.depositNo}/cancel`));
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Layout {...props} metaTitle="Status deposit" desc="Status pembayaran deposit saldo kamu." noindex>
-      <div className="idrow"><h1>{d.depositNo}</h1><CopyIcon text={d.depositNo} label="Salin nomor deposit" /></div>
-      <p className="muted">{dateTime(d.createdAt)} · Deposit {rupiah(d.amount)}</p>
-      <p><Badge status={d.status === 'paid' ? 'success' : d.status} /></p>
+      <div className="row between">
+        <div>
+          <div className="idrow">
+            <h1>{d.depositNo}</h1>
+            <CopyIcon text={d.depositNo} label="Salin nomor deposit" />
+          </div>
+          <p className="muted small" style={{ margin: 0 }}>
+            {dateTime(d.createdAt)} · Deposit {rupiah(d.amount)} · <Badge status={d.status === 'paid' ? 'success' : d.status} />
+          </p>
+        </div>
+        <Link href="/deposit" className="btn btn-line btn-sm">
+          Kembali ke deposit
+        </Link>
+      </div>
+
       <Alert>{err}</Alert>
-      {d.status === 'pending' && d.qr && <PayBox qr={d.qr} amountDue={d.amountDue} uniqueCode={d.uniqueCode} expiresAt={d.expiresAt} onCheck={check} onCancel={cancel} busy={busy} cancelLabel="Batalkan deposit" />}
+      {d.status === 'pending' && d.qr && (
+        <PayBox
+          qr={d.qr}
+          amountDue={d.amountDue}
+          uniqueCode={d.uniqueCode}
+          expiresAt={d.expiresAt}
+          onCheck={check}
+          onCancel={cancel}
+          busy={busy}
+          cancelLabel="Batalkan deposit"
+        />
+      )}
       {d.status === 'paid' && <Alert kind="success">Pembayaran diterima. Saldo kamu bertambah {rupiah(d.amount)}.</Alert>}
-      {['expired', 'canceled', 'failed'].includes(d.status) && <Alert kind="warning">Deposit ini sudah tidak aktif. Buat deposit baru kalau masih ingin mengisi saldo.</Alert>}
-      <p><Link href="/deposit" className="btn btn-line btn-sm">Kembali ke deposit</Link></p>
+      {['expired', 'canceled', 'failed'].includes(d.status) && (
+        <Alert kind="warning">Deposit ini sudah tidak aktif. Buat deposit baru kalau masih ingin mengisi saldo.</Alert>
+      )}
     </Layout>
   );
 }

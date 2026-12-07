@@ -86,8 +86,8 @@ async function siteStats(): Promise<SiteStats> {
 const loaders: Loaders = {
   async home() {
     await products.ensureFresh().catch(() => {});
-    const [stats, popular] = await Promise.all([siteStats(), products.list({ limit: 8 })]);
-    return { shell: 'store' as const, stats, popular: popular.items };
+    const [stats, popular, categories] = await Promise.all([siteStats(), products.list({ limit: 8 }), products.categories()]);
+    return { shell: 'store' as const, stats, popular: popular.items, categories };
   },
   async catalog(ctx: GetServerSidePropsContext) {
     await products.ensureFresh().catch(() => {});

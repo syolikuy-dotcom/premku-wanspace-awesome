@@ -3,9 +3,28 @@ module.exports = {
   corePlugins: { preflight: false },
   theme: {
     extend: {
-      colors: { ink: '#0b1220', 'ink-2': '#2d3a57', mute: '#5d6a88', line: '#e3e9f6', soft: '#eef3fd', brand: { DEFAULT: '#2563eb', 2: '#1d4ed8', 3: '#173fae', bg: '#e6eeff' } },
-      fontFamily: { sans: ['Plus Jakarta Sans', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'] },
-      borderRadius: { card: '24px' },
+      colors: {
+        ink: '#111318',
+        'ink-2': '#3E4554',
+        mute: '#647084',
+        line: '#E4E8F0',
+        soft: '#EFF2F7',
+        obsidian: '#14161B',
+        brand: {
+          DEFAULT: '#0D9488',
+          2: '#0F766E',
+          3: '#115E59',
+          bg: '#E6F7F2',
+        },
+      },
+      fontFamily: {
+        display: ['Outfit', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['DM Sans', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+      },
+      borderRadius: {
+        card: '22px',
+      },
     },
   },
   plugins: [],

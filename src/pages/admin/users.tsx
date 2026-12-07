@@ -25,8 +25,14 @@ function Adjust({ u, done, step }: { u: AdminUserRow; done: () => void; step: St
 
   const n = parseInt(amount, 10);
   const validate = () => {
-    if (!n) { setErr('Isi nominal (boleh negatif).'); return false; }
-    if (!step.password) { setErr('Isi password konfirmasi di kotak “Verifikasi admin” di atas tabel.'); return false; }
+    if (!n) {
+      setErr('Isi nominal (boleh negatif).');
+      return false;
+    }
+    if (!step.password) {
+      setErr('Isi password konfirmasi di kotak “Verifikasi admin” di atas tabel.');
+      return false;
+    }
     setErr('');
     return true;
   };
@@ -51,7 +57,10 @@ function Adjust({ u, done, step }: { u: AdminUserRow; done: () => void; step: St
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
-    if (!armed) { setArmed(true); return; }
+    if (!armed) {
+      setArmed(true);
+      return;
+    }
     void apply();
   };
 
@@ -60,14 +69,30 @@ function Adjust({ u, done, step }: { u: AdminUserRow; done: () => void; step: St
       <summary className="btn btn-line btn-sm">Saldo</summary>
       <form onSubmit={onSubmit}>
         {err && <Alert>{err}</Alert>}
-        <input className="input" value={amount} onChange={(e) => { setArmed(false); setAmount(e.target.value.replace(/[^\d-]/g, '').slice(0, 9)); }} placeholder="Nominal, mis. 5000 atau -5000" inputMode="numeric" required />
+        <input
+          className="input"
+          value={amount}
+          onChange={(e) => {
+            setArmed(false);
+            setAmount(e.target.value.replace(/[^\d-]/g, '').slice(0, 9));
+          }}
+          placeholder="Nominal, mis. 5000 atau -5000"
+          inputMode="numeric"
+          required
+        />
         <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Catatan" maxLength={120} />
         {!armed ? (
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>Terapkan</button>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+            Terapkan
+          </button>
         ) : (
           <div className="confirm-inline">
-            <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{n > 0 ? `+${rupiah(n)}?` : `-${rupiah(Math.abs(n))}?`}</button>
-            <button type="button" className="btn btn-line btn-sm" disabled={busy} onClick={() => setArmed(false)}>Batal</button>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+              {n > 0 ? `+${rupiah(n)}?` : `-${rupiah(Math.abs(n))}?`}
+            </button>
+            <button type="button" className="btn btn-line btn-sm" disabled={busy} onClick={() => setArmed(false)}>
+              Batal
+            </button>
           </div>
         )}
       </form>
@@ -114,28 +139,68 @@ export default function AdminUsers(props: AdminUsersProps) {
       <AdminTabs />
       {m && <Alert kind={m.k}>{m.t}</Alert>}
       <div className="card admin-verify-card">
-        <b>Verifikasi admin</b> <small className="muted">— dibutuhkan untuk mengubah saldo dan peran pengguna{me.twofa ? ' (password + kode 2FA)' : ' (password)'}.</small>
-        <div className="tools mt-8">
-          <input className="input" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value.slice(0, 128))} placeholder="Password kamu" aria-label="Password verifikasi admin" />
-          {me.twofa && <input className="input" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.slice(0, 24))} placeholder="Kode 2FA / kode pemulihan" aria-label="Kode 2FA admin" />}
+        <b>Verifikasi admin</b>{' '}
+        <small className="muted">
+          — dibutuhkan untuk mengubah saldo dan peran pengguna{me.twofa ? ' (password + kode 2FA)' : ' (password)'}.
+        </small>
+        <div className="tools mt-8" style={{ marginBottom: 0 }}>
+          <input
+            className="input"
+            type="password"
+            autoComplete="current-password"
+            value={pw}
+            onChange={(e) => setPw(e.target.value.slice(0, 128))}
+            placeholder="Password kamu"
+            aria-label="Password verifikasi admin"
+          />
+          {me.twofa && (
+            <input
+              className="input"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              value={code}
+              onChange={(e) => setCode(e.target.value.slice(0, 24))}
+              placeholder="Kode 2FA / kode pemulihan"
+              aria-label="Kode 2FA admin"
+            />
+          )}
         </div>
       </div>
       <form className="tools" action="/admin/users" method="get">
-        <input className="input" name="q" defaultValue={q} placeholder="Cari username / email" maxLength={60} aria-label="Cari pengguna" />
+        <input className="input" name="q" defaultValue={q} placeholder="Cari username atau email..." maxLength={60} aria-label="Cari pengguna" />
         <button className="btn btn-line">Cari</button>
       </form>
       <div className="card">
         <div className="tw">
           <table className="t">
-            <thead><tr><th>Pengguna</th><th>Saldo</th><th>Peran</th><th>Status</th><th>Login terakhir</th><th>Aksi</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Pengguna</th>
+                <th>Saldo</th>
+                <th>Peran</th>
+                <th>Status</th>
+                <th>Login terakhir</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
             <tbody>
               {rows.map((u) => (
                 <tr key={u.id}>
-                  <td><b>{u.name}</b><br /><small className="muted">@{u.username} · {u.email}</small></td>
-                  <td>{rupiah(u.balance)}</td>
-                  <td><span className="badge b-mute">{u.role}</span></td>
-                  <td><span className={`badge ${u.status === 'active' ? 'b-ok' : 'b-bad'}`}>{u.status === 'active' ? 'Aktif' : 'Nonaktif'}</span></td>
-                  <td>{u.last_login_at ? dateTime(u.last_login_at) : '-'}</td>
+                  <td>
+                    <b>{u.name}</b>
+                    <br />
+                    <small className="muted">
+                      @{u.username} · {u.email}
+                    </small>
+                  </td>
+                  <td className="num">{rupiah(u.balance)}</td>
+                  <td>
+                    <span className="badge b-mute">{u.role}</span>
+                  </td>
+                  <td>
+                    <span className={`badge ${u.status === 'active' ? 'b-ok' : 'b-bad'}`}>{u.status === 'active' ? 'Aktif' : 'Nonaktif'}</span>
+                  </td>
+                  <td className="small muted">{u.last_login_at ? dateTime(u.last_login_at) : '-'}</td>
                   <td>
                     <div className="grid-actions">
                       {u.id !== me.id && <Adjust u={u} done={() => { setCode(''); refresh(); }} step={step} />}

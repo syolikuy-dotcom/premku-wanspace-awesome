@@ -13,25 +13,78 @@ import { BASE_KEYWORDS, ROBOTS_INDEX, ROBOTS_NOINDEX, absolute, clip, cleanPath,
 import type { Json } from '@/shared/seo';
 import type { SessionUser, Shell, SiteInfo } from '@/shared/types';
 
-interface NavItem { href: string; label: string; icon: IconName }
-export interface LayoutProps {
-  shell?: Shell; title?: string; metaTitle?: string; desc?: string; noindex?: boolean;
-  keywords?: string; canonical?: string; ogType?: 'website' | 'product'; ogImage?: string | null; ld?: Json | Json[]; follow?: boolean;
-  user?: SessionUser | null; site?: SiteInfo; admin?: boolean; children?: ReactNode;
+interface NavItem {
+  href: string;
+  label: string;
+  icon: IconName;
 }
 
-const FALLBACK: SiteInfo = { name: 'Nivo Premium', logo: '/icon.webp', tagline: '', notice: '', wa: '', email: '', ig: '', turnstile: '', url: '', google: false };
-const BASE: NavItem[] = [{ href: '/', label: 'Beranda', icon: 'home' }, { href: '/products', label: 'Katalog', icon: 'grid' }, { href: '/am', label: 'Order Akun AM', icon: 'cart' }];
-const MEMBER: NavItem[] = [
-  { href: '/dashboard', label: 'Dashboard', icon: 'grid' }, { href: '/products', label: 'Belanja', icon: 'layers' }, { href: '/am', label: 'Order Akun AM', icon: 'cart' },
-  { href: '/orders', label: 'Pesanan saya', icon: 'bag' }, { href: '/deposit', label: 'Deposit saldo', icon: 'wallet' }, { href: '/account', label: 'Akun saya', icon: 'user' },
+export interface LayoutProps {
+  shell?: Shell;
+  title?: string;
+  metaTitle?: string;
+  desc?: string;
+  noindex?: boolean;
+  keywords?: string;
+  canonical?: string;
+  ogType?: 'website' | 'product';
+  ogImage?: string | null;
+  ld?: Json | Json[];
+  follow?: boolean;
+  user?: SessionUser | null;
+  site?: SiteInfo;
+  admin?: boolean;
+  children?: ReactNode;
+}
+
+const FALLBACK: SiteInfo = {
+  name: 'Nivo Premium',
+  logo: '/icon.webp',
+  tagline: '',
+  notice: '',
+  wa: '',
+  email: '',
+  ig: '',
+  turnstile: '',
+  url: '',
+  google: false,
+};
+
+const BASE: NavItem[] = [
+  { href: '/', label: 'Beranda', icon: 'home' },
+  { href: '/products', label: 'Katalog', icon: 'grid' },
+  { href: '/am', label: 'Order AM', icon: 'cart' },
 ];
+
+const MEMBER: NavItem[] = [
+  { href: '/dashboard', label: 'Dashboard', icon: 'grid' },
+  { href: '/products', label: 'Belanja', icon: 'layers' },
+  { href: '/am', label: 'Order Akun AM', icon: 'cart' },
+  { href: '/orders', label: 'Pesanan saya', icon: 'bag' },
+  { href: '/deposit', label: 'Deposit saldo', icon: 'wallet' },
+  { href: '/account', label: 'Akun saya', icon: 'user' },
+];
+
 const MEMBER_MORE: NavItem[] = [{ href: '/', label: 'Lihat toko', icon: 'home' }];
-const ADMIN: NavItem[] = [{ href: '/admin', label: 'Ringkasan', icon: 'shield' }, { href: '/admin/products', label: 'Produk', icon: 'box' }, { href: '/admin/orders', label: 'Pesanan', icon: 'receipt' }, { href: '/admin/users', label: 'Pengguna', icon: 'users' }, { href: '/admin/settings', label: 'Pengaturan', icon: 'settings' }];
 
-const Logo = ({ site, cls = '' }: { site: SiteInfo; cls?: string }) => <span className={`logo ${cls}`}>{site.logo ? <img src={site.logo} alt="" /> : site.name.slice(0, 1)}</span>;
+const ADMIN: NavItem[] = [
+  { href: '/admin', label: 'Ringkasan', icon: 'shield' },
+  { href: '/admin/products', label: 'Produk', icon: 'box' },
+  { href: '/admin/orders', label: 'Pesanan', icon: 'receipt' },
+  { href: '/admin/users', label: 'Pengguna', icon: 'users' },
+  { href: '/admin/settings', label: 'Pengaturan', icon: 'settings' },
+];
 
-const Brand = ({ site }: { site: SiteInfo }) => <Link href="/" className="brand"><Logo site={site} /><span className="brand-txt"><b>{site.name}</b><small>{site.tagline || 'Produk digital premium'}</small></span></Link>;
+const Logo = ({ site, cls = '' }: { site: SiteInfo; cls?: string }) => (
+  <span className={`logo ${cls}`}>{site.logo ? <img src={site.logo} alt="" /> : site.name.slice(0, 1)}</span>
+);
+
+const Brand = ({ site }: { site: SiteInfo }) => (
+  <Link href="/" className="brand">
+    <Logo site={site} />
+    <span className="brand-name">{site.name}</span>
+  </Link>
+);
 
 function Footer({ site }: { site: SiteInfo }) {
   const wa = /^\d{8,16}$/.test(site.wa || '') ? `https://wa.me/${site.wa}` : null;
@@ -45,31 +98,72 @@ function Footer({ site }: { site: SiteInfo }) {
   return (
     <footer className="foot">
       <div className="wrap foot-in">
-        <Link href="/" className="foot-brand"><Logo site={site} /><span>{site.name}</span></Link>
-        <div className="foot-links">
-          {links.map((l) => (l.href
-            ? <a key={l.label} className="foot-ic" href={l.href} aria-label={l.label} title={l.label} {...(l.ext ? { target: '_blank', rel: 'noopener noreferrer' } : {})}><Icon n={l.icon} size={22} /></a>
-            : <span key={l.label} className="foot-ic off" role="img" aria-label={`${l.label} belum diatur`} title={`${l.label} belum diatur`}><Icon n={l.icon} size={22} /></span>))}
-        </div>
+        <Brand site={site} />
         <span className="foot-copy">© {new Date().getFullYear()} {site.name}. Semua hak dilindungi.</span>
+        <div className="foot-links">
+          {links.map((l) =>
+            l.href ? (
+              <a
+                key={l.label}
+                className="foot-ic"
+                href={l.href}
+                aria-label={l.label}
+                title={l.label}
+                {...(l.ext ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+              >
+                <Icon n={l.icon} size={19} />
+              </a>
+            ) : (
+              <span key={l.label} className="foot-ic off" role="img" aria-label={`${l.label} belum diatur`} title={`${l.label} belum diatur`}>
+                <Icon n={l.icon} size={19} />
+              </span>
+            ),
+          )}
+        </div>
       </div>
     </footer>
   );
 }
 
-export default function Layout({ shell = 'store', title, metaTitle, desc, noindex, keywords, canonical, ogType = 'website', ogImage, ld, follow, user, site: siteIn, children }: LayoutProps) {
+export default function Layout({
+  shell = 'store',
+  title,
+  metaTitle,
+  desc,
+  noindex,
+  keywords,
+  canonical,
+  ogType = 'website',
+  ogImage,
+  ld,
+  follow,
+  user,
+  site: siteIn,
+  children,
+}: LayoutProps) {
   const site = siteIn || FALLBACK;
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const isApp = shell === 'app' && user;
 
-  useEffect(() => { document.body.classList.toggle('nav-open', open); return () => document.body.classList.remove('nav-open'); }, [open]);
-  const closeBtn = useRef<HTMLButtonElement>(null); const opener = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    if (open) { opener.current = document.activeElement as HTMLElement | null; closeBtn.current?.focus(); }
-    else if (opener.current) { opener.current.focus(); opener.current = null; }
+    document.body.classList.toggle('nav-open', open);
+    return () => document.body.classList.remove('nav-open');
   }, [open]);
+
+  const closeBtn = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (open) {
+      opener.current = document.activeElement as HTMLElement | null;
+      closeBtn.current?.focus();
+    } else if (opener.current) {
+      opener.current.focus();
+      opener.current = null;
+    }
+  }, [open]);
+
   useEffect(() => {
     if (!open) return undefined;
     const trap = (e: KeyboardEvent) => {
@@ -78,16 +172,25 @@ export default function Layout({ shell = 'store', title, metaTitle, desc, noinde
       if (!box) return;
       const f = Array.from(box.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'));
       if (!f.length) return;
-      const first = f[0]; const last = f[f.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      const first = f[0];
+      const last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener('keydown', trap);
     return () => document.removeEventListener('keydown', trap);
   }, [open]);
+
   useEffect(() => {
     const events = router?.events;
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
     const close = () => setOpen(false);
     if (events) events.on('routeChangeStart', close);
     window.addEventListener('keydown', esc);
@@ -98,12 +201,19 @@ export default function Layout({ shell = 'store', title, metaTitle, desc, noinde
   }, [router]);
 
   const logout = async () => {
-    if (busy) return; setBusy(true);
-    try { await api('/api/auth/logout'); } catch { /* sesi tetap dibersihkan lewat redirect di bawah */ }
+    if (busy) return;
+    setBusy(true);
+    try {
+      await api('/api/auth/logout');
+    } catch {
+      /* sesi tetap dibersihkan lewat redirect di bawah */
+    }
     window.location.assign('/');
   };
+
   const pathname = router?.pathname || '';
-  const on = (href: string): boolean => (href === '/' ? pathname === '/' : href === '/admin' ? pathname === '/admin' : pathname === href || pathname.startsWith(`${href}/`));
+  const on = (href: string): boolean =>
+    href === '/' ? pathname === '/' : href === '/admin' ? pathname === '/admin' : pathname === href || pathname.startsWith(`${href}/`);
   const origin = originOf(site);
   const path = canonical || cleanPath(router?.asPath || '/');
   const url = origin ? `${origin}${path}` : '';
@@ -114,7 +224,26 @@ export default function Layout({ shell = 'store', title, metaTitle, desc, noinde
   const image = absolute(origin, ogImage) || (origin ? `${origin}/icon-512.png` : '/icon-512.png');
   const robots = indexable ? ROBOTS_INDEX : follow ? 'noindex,follow' : ROBOTS_NOINDEX;
   const lds = ld ? ([] as Json[]).concat(ld) : [];
-  const navLink = (l: NavItem) => <Link key={l.href} href={l.href} className={cn('nl', on(l.href) && 'on')}><Icon n={l.icon} />{l.label}</Link>;
+  const navLink = (l: NavItem) => (
+    <Link key={l.href} href={l.href} className={cn('nl', on(l.href) && 'on')}>
+      <Icon n={l.icon} size={18} />
+      {l.label}
+    </Link>
+  );
+
+  const dockItems: NavItem[] = isApp
+    ? [
+        { href: '/dashboard', label: 'Home', icon: 'home' },
+        { href: '/products', label: 'Belanja', icon: 'grid' },
+        { href: '/orders', label: 'Pesanan', icon: 'bag' },
+        { href: '/deposit', label: 'Deposit', icon: 'wallet' },
+      ]
+    : [
+        { href: '/', label: 'Beranda', icon: 'home' },
+        { href: '/products', label: 'Katalog', icon: 'grid' },
+        { href: '/am', label: 'AM', icon: 'cart' },
+        { href: user ? '/dashboard' : '/login', label: user ? 'Akun' : 'Masuk', icon: 'user' },
+      ];
 
   const drawer = (
     <>
@@ -122,26 +251,64 @@ export default function Layout({ shell = 'store', title, metaTitle, desc, noinde
       <aside className="drawer" aria-label="Menu utama" {...(open ? { role: 'dialog', 'aria-modal': true } : {})}>
         <div className="head">
           <Brand site={site} />
-          <button ref={closeBtn} className="icon-btn close" onClick={() => setOpen(false)} aria-label="Tutup menu"><Icon n="x" /></button>
+          <button ref={closeBtn} className="icon-btn close" onClick={() => setOpen(false)} aria-label="Tutup menu">
+            <Icon n="x" />
+          </button>
         </div>
         <nav>
-          {user
-            ? <><div className="nsep first">Menu pelanggan</div>{MEMBER.map(navLink)}<div className="nsep">Lainnya</div>{MEMBER_MORE.map(navLink)}</>
-            : BASE.map(navLink)}
-          {user && user.role === 'admin' && <><div className="nsep">Admin</div>{ADMIN.map(navLink)}</>}
+          {user ? (
+            <>
+              <div className="nsep first">Menu pelanggan</div>
+              {MEMBER.map(navLink)}
+              <div className="nsep">Lainnya</div>
+              {MEMBER_MORE.map(navLink)}
+            </>
+          ) : (
+            BASE.map(navLink)
+          )}
+          {user && user.role === 'admin' && (
+            <>
+              <div className="nsep">Admin</div>
+              {ADMIN.map(navLink)}
+            </>
+          )}
         </nav>
         <div className="who">
           {user ? (
             <>
-              <b>{user.name}</b><span>@{user.username}</span>
-              <button className="btn btn-line btn-sm" onClick={logout} disabled={busy}><Icon n="logout" size={16} />Keluar</button>
+              <b>{user.name}</b>
+              <span>@{user.username}</span>
+              <button className="btn btn-line btn-sm btn-block" onClick={logout} disabled={busy}>
+                <Icon n="logout" size={16} />
+                Keluar
+              </button>
             </>
           ) : (
-            <div className="stack"><Link href="/register" className="btn btn-primary btn-block">Daftar gratis</Link><Link href="/login" className="btn btn-line btn-block">Masuk</Link></div>
+            <div className="stack">
+              <Link href="/register" className="btn btn-primary btn-block">
+                Daftar gratis
+              </Link>
+              <Link href="/login" className="btn btn-line btn-block">
+                Masuk
+              </Link>
+            </div>
           )}
         </div>
       </aside>
     </>
+  );
+
+  const mobileDock = (
+    <div className="mobile-dock-wrap">
+      <nav className="mobile-dock" aria-label="Navigasi cepat">
+        {dockItems.map((item) => (
+          <Link key={item.href} href={item.href} className={cn('dock-item', on(item.href) && 'on')} aria-label={item.label} title={item.label}>
+            <Icon n={item.icon} size={18} />
+            <span>{item.label}</span>
+          </Link>
+        ))}
+      </nav>
+    </div>
   );
 
   return (
@@ -161,8 +328,8 @@ export default function Layout({ shell = 'store', title, metaTitle, desc, noinde
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="format-detection" content="telephone=no" />
-        <meta name="theme-color" content="#1d4ed8" />
-        <meta name="msapplication-TileColor" content="#1d4ed8" />
+        <meta name="theme-color" content="#14161B" />
+        <meta name="msapplication-TileColor" content="#14161B" />
         <meta name="language" content="id" />
         <meta httpEquiv="content-language" content="id" />
         <meta name="geo.region" content="ID" />
@@ -190,36 +357,77 @@ export default function Layout({ shell = 'store', title, metaTitle, desc, noinde
         <link rel="shortcut icon" href="/icon-192.png" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <link rel="manifest" href="/manifest.webmanifest" />
-        {lds.length ? <script key="ld-json" type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(lds.length === 1 ? lds[0] : lds) }} /> : null}
+        {lds.length ? (
+          <script key="ld-json" type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(lds.length === 1 ? lds[0] : lds) }} />
+        ) : null}
       </Head>
-      <a className="skip" href="#main">Lewati ke konten utama</a>
+      <a className="skip" href="#main">
+        Lewati ke konten utama
+      </a>
       {drawer}
       {isApp ? (
         <div className="appmain">
           <div className="appbar">
-            <button className="icon-btn" data-nav-toggle onClick={() => setOpen(true)} aria-label="Buka menu"><Icon n="menu" size={26} /></button>
+            <button className="icon-btn" data-nav-toggle onClick={() => setOpen(true)} aria-label="Buka menu">
+              <Icon n="menu" size={22} />
+            </button>
             <h2>{title}</h2>
-            <Link href="/deposit" className="bal">{rupiah(user.balance)}</Link>
-            <Link href="/account" className="avatar" aria-label="Akun saya"><UserIcon /></Link>
+            <Link href="/deposit" className="bal">
+              {rupiah(user.balance)}
+            </Link>
+            <Link href="/account" className="avatar" aria-label="Akun saya">
+              <UserIcon size={18} />
+            </Link>
           </div>
-          <main id="main" tabIndex={-1} className="page">{children}</main>
+          <main id="main" tabIndex={-1} className="page">
+            {children}
+          </main>
           <Footer site={site} />
+          {mobileDock}
         </div>
       ) : (
         <>
           <header className="top">
             <div className="wrap top-in">
               <Brand site={site} />
-              <nav className="top-nav">{BASE.map((l) => <Link key={l.href} href={l.href} className={cn(on(l.href) && 'on')}>{l.label}</Link>)}</nav>
+              <nav className="top-nav">
+                {BASE.map((l) => (
+                  <Link key={l.href} href={l.href} className={cn(on(l.href) && 'on')}>
+                    {l.label}
+                  </Link>
+                ))}
+              </nav>
               <div className="top-act">
-                {user ? <><Link href="/dashboard" className="btn btn-line btn-sm">Dashboard</Link><button className="btn btn-primary btn-sm" onClick={logout} disabled={busy}>Keluar</button></>
-                  : <><Link href="/login" className="btn btn-line btn-sm">Masuk</Link><Link href="/register" className="btn btn-primary btn-sm">Daftar gratis</Link></>}
+                {user ? (
+                  <>
+                    <Link href="/dashboard" className="top-link">
+                      Dashboard
+                    </Link>
+                    <button className="btn btn-primary btn-sm" onClick={logout} disabled={busy}>
+                      Keluar
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <Link href="/login" className="top-link">
+                      Masuk
+                    </Link>
+                    <Link href="/register" className="btn btn-primary btn-sm">
+                      Daftar gratis
+                    </Link>
+                  </>
+                )}
               </div>
-              <button className="icon-btn burger" onClick={() => setOpen(true)} aria-label="Buka menu"><Icon n="menu" size={26} /></button>
+              <button className="icon-btn burger" onClick={() => setOpen(true)} aria-label="Buka menu">
+                <Icon n="menu" size={22} />
+              </button>
             </div>
           </header>
-          <main id="main" tabIndex={-1}>{children}</main>
+          <main id="main" tabIndex={-1}>
+            {children}
+          </main>
           <Footer site={site} />
+          {mobileDock}
         </>
       )}
     </>

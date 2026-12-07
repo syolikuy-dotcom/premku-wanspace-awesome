@@ -47,7 +47,7 @@ export type PageProps<T = unknown> = BaseProps & T;
 
 export interface CatalogFilters { q: string; category: string; min: number; max: number; sort: 'new' | 'price_asc' | 'price_desc' | 'name'; page: number; limit: number }
 
-export type HomeProps = PageProps<{ stats: SiteStats; popular: ProductPub[] }>;
+export type HomeProps = PageProps<{ stats: SiteStats; popular: ProductPub[]; categories: string[] }>;
 export type CatalogProps = PageProps<{ filters: CatalogFilters; categories: string[]; items: ProductPub[]; total: number; page: number; pages: number }>;
 export type ProductProps = PageProps<{ product: ProductPub }>;
 export type CheckoutProps = AuthedProps<{ product: ProductPub; qty: number }>;

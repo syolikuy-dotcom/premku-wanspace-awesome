@@ -15,43 +15,113 @@ const QUICK = [10000, 25000, 50000, 100000, 250000];
 
 export default function Deposit(props: DepositProps) {
   const { list, limits, user } = props;
-  const router = useRouter(); const key = useIdemKey();
-  const [amount, setAmount] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const router = useRouter();
+  const key = useIdemKey();
+  const [amount, setAmount] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
   const submit = async (e: FormEvent) => {
-    e.preventDefault(); if (busy) return;
-    setBusy(true); setErr('');
-    try { const o = await api('/api/deposits', { body: { amount: parseInt(amount, 10) || 0, idemKey: key.get() } }); router.push(o.redirect); }
-    catch (x) { if (shouldRenewKey(x)) key.renew(); setErr(x.message); setBusy(false); }
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setErr('');
+    try {
+      const o = await api('/api/deposits', { body: { amount: parseInt(amount, 10) || 0, idemKey: key.get() } });
+      router.push(o.redirect);
+    } catch (x) {
+      if (shouldRenewKey(x)) key.renew();
+      setErr(x.message);
+      setBusy(false);
+    }
   };
   return (
     <Layout {...props} metaTitle="Deposit saldo" desc="Isi saldo akun lewat QRIS." noindex>
       <div className="dep-wrap">
         <h1>Deposit saldo</h1>
-        <p className="muted">Saldo kamu saat ini <b>{rupiah(user.balance)}</b>. Bayar lewat QRIS, saldo bertambah otomatis.</p>
-        <form className="card" onSubmit={submit}>
-          <Alert>{err}</Alert>
-          <Field id="amt" label="Nominal deposit" hint={`Minimal ${rupiah(limits.min)}, maksimal ${rupiah(limits.max)}.`}>
-            <input id="amt" className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="Contoh 50000" required />
-          </Field>
-          <div className="chips">{QUICK.filter((n) => n >= limits.min && n <= limits.max).map((n) => <button type="button" key={n} className={String(n) === amount ? 'on' : ''} onClick={() => setAmount(String(n))}>{rupiah(n)}</button>)}</div>
-          <button className="btn btn-primary" disabled={busy}>{busy ? 'Membuat QRIS…' : 'Buat QRIS'}</button>
-        </form>
-        <div className="card">
-          <h2>Riwayat deposit</h2>
-          {list.length ? (
-            <>
-            <div className="tw hide-sm"><table className="t"><thead><tr><th>No.</th><th>Nominal</th><th>Status</th><th>Tanggal</th></tr></thead>
-              <tbody>{list.map((d) => <tr key={d.depositNo}><td><Link href={`/deposit/${d.depositNo}`} className="lnk">{d.depositNo}</Link></td><td className="nowrap">{rupiah(d.amount)}</td><td><Badge status={d.status === 'paid' ? 'success' : d.status} /></td><td className="nowrap">{dateTime(d.createdAt)}</td></tr>)}</tbody></table></div>
-            <ul className="olist show-sm">{list.map((d) => (
-              <li key={d.depositNo}>
-                <Link href={`/deposit/${d.depositNo}`} className="oitem">
-                  <div className="oi-top"><b className="oi-name">{rupiah(d.amount)}</b><Badge status={d.status === 'paid' ? 'success' : d.status} /></div>
-                  <div className="oi-meta">{dateTime(d.createdAt)}</div>
-                  <div className="oi-bot"><span className="oi-no">{d.depositNo}</span></div>
-                </Link>
-              </li>))}</ul>
-          </>
-          ) : <div className="empty">Belum ada deposit.</div>}
+        <p className="muted small">
+          Saldo aktif saat ini <b className="num" style={{ color: 'var(--ink)' }}>{rupiah(user.balance)}</b> · Pembayaran QRIS langsung masuk otomatis.
+        </p>
+
+        <div className="g2">
+          <form className="card" onSubmit={submit}>
+            <h2>Buat kode QRIS</h2>
+            <Alert>{err}</Alert>
+            <Field id="amt" label="Nominal deposit (Rp)" hint={`Minimal ${rupiah(limits.min)}, maksimal ${rupiah(limits.max)}.`}>
+              <input
+                id="amt"
+                className="input"
+                inputMode="numeric"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                placeholder="Contoh 50000"
+                required
+              />
+            </Field>
+            <div className="chips">
+              {QUICK.filter((n) => n >= limits.min && n <= limits.max).map((n) => (
+                <button type="button" key={n} className={String(n) === amount ? 'on' : ''} onClick={() => setAmount(String(n))}>
+                  {rupiah(n)}
+                </button>
+              ))}
+            </div>
+            <button className="btn btn-primary btn-block" disabled={busy}>
+              {busy ? 'Membuat QRIS…' : 'Buat QRIS deposit'}
+            </button>
+          </form>
+
+          <div className="card">
+            <h2>Riwayat deposit</h2>
+            {list.length ? (
+              <>
+                <div className="tw hide-sm">
+                  <table className="t">
+                    <thead>
+                      <tr>
+                        <th>No.</th>
+                        <th>Nominal</th>
+                        <th>Status</th>
+                        <th>Tanggal</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {list.map((d) => (
+                        <tr key={d.depositNo}>
+                          <td>
+                            <Link href={`/deposit/${d.depositNo}`} className="lnk mono">
+                              {d.depositNo}
+                            </Link>
+                          </td>
+                          <td className="nowrap num">{rupiah(d.amount)}</td>
+                          <td>
+                            <Badge status={d.status === 'paid' ? 'success' : d.status} />
+                          </td>
+                          <td className="nowrap small muted">{dateTime(d.createdAt)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <ul className="olist show-sm">
+                  {list.map((d) => (
+                    <li key={d.depositNo}>
+                      <Link href={`/deposit/${d.depositNo}`} className="oitem">
+                        <div className="oi-top">
+                          <b className="oi-name num">{rupiah(d.amount)}</b>
+                          <Badge status={d.status === 'paid' ? 'success' : d.status} />
+                        </div>
+                        <div className="oi-meta">{dateTime(d.createdAt)}</div>
+                        <div className="oi-bot">
+                          <span className="oi-no">{d.depositNo}</span>
+                        </div>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <div className="empty">Belum ada riwayat deposit.</div>
+            )}
+          </div>
         </div>
       </div>
     </Layout>
